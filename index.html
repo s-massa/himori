@@ -483,8 +483,8 @@ function newNight(){
     step:0,t:0,moved:0,run:0,froze:false,sealOK:false,dummy:null,seals:0,click:false,px:s.x,py:s.y};
   msg(depth===1?'地下1階　―　練習の階':`地下${depth}階　―　第${mem.nights+1}夜`,4);
   const th=topHabit();
-  if(guide()&&th.v>=3)setTimeout(()=>msg(`……それは、あなたが「${TYPE_JA[th.k]}」に隠れる癖を知っている`,5),1800);
-  if(guide()&&mons.length>1)setTimeout(()=>msg(`この階には、${mons.length}体いる`,4),3800);
+  if(th.v>=3)setTimeout(()=>msg(`……それは、あなたが「${TYPE_JA[th.k]}」に隠れる癖を知っている`,5),1800);
+  if(mons.length>1)setTimeout(()=>msg(`この階には、${mons.length}体いる`,4),3800);
 }
 
 const guide=()=>depth===1; // 説明を出すのは練習の階（地下1階）だけ
@@ -571,21 +571,23 @@ function showOverlay(kind){
     document.getElementById('retut').onclick=()=>{mem.tutDone=false;mem.depth=1;saveMem();document.getElementById('retut').textContent='次の夜は練習から始まります';};
     document.getElementById('wipe').onclick=()=>{try{localStorage.removeItem(MEMKEY);}catch(e){}mem=freshMem();showOverlay('title');};
   }else if(kind==='pause'){
-    b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1><div class="small">${guide()?habitLines():''}</div>
+    b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1><div class="small">${habitLines()}</div>
     <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
     <div class="go">― クリックかスペースで戻る ―</div>
     <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
-    ${guide()?'<div class="small" style="font-size:12px;color:#8a7f6a">今の階は最初からやり直しになります</div>':''}</div>`;
+    <div class="small" style="font-size:12px;color:#8a7f6a">今の階は最初からやり直しになります</div></div>`;
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
     <div class="sub">地下${depth}階　／　御札 ${P.tal}/3　／　${Math.floor(tTotal)}秒</div>
-    ${guide()?`<div>地下${depth}階の入口からやり直し。屋敷はまた形を変える。</div><div class="small">${habitLines()}</div>`:''}
+    <div>地下${depth}階の入口からやり直し。屋敷はまた形を変える。</div>
+    <div class="small">${habitLines()}</div>
     <div class="go">― クリックでもう一度 ―</div></div>`;
   }else if(kind==='win'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px">地下${mem.depth}階へ</h1>
     <div class="sub">地下${depth}階を抜けた　／　${Math.floor(tTotal)}秒</div>
-    ${guide()?`<div>下へ行くほど屋敷は広く、化け物は増える。</div><div class="small">${habitLines()}</div>`:''}
+    <div>下へ行くほど屋敷は広く、化け物は増える。</div>
+    <div class="small">${habitLines()}</div>
     <div class="go">― クリックで降りる ―</div></div>`;
   }
   document.getElementById('ov').classList.remove('hide');
@@ -771,7 +773,7 @@ function pickPatrol(M){
     const ti=TYPES.indexOf(th.k);
     const cand=floorTiles.filter(t=>tileType[t]===ti&&dist(tc(t),P)<650);
     if(cand.length){
-      if(guide()&&learnMsgT<=0){msg(`……それは、近くの「${TYPE_JA[th.k]}」を探っている`,3.5);learnMsgT=30;}
+      if(learnMsgT<=0){msg(`……それは、近くの「${TYPE_JA[th.k]}」を探っている`,3.5);learnMsgT=30;}
       return tc(cand[(Math.random()*cand.length)|0]);
     }
   }
