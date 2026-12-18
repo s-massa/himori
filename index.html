@@ -479,7 +479,8 @@ function newNight(){
   msgs=[];ripples=[];seals=[];phantoms=[];ghost=null;
   inputQ=[];drawing=false;penPts=[];leftDown=false;
   tTotal=0;shake=0;flash=0;redFlash=0;stingCD=0;
-  tut=mem.tutDone?null:{step:0,t:0,moved:0,run:0,froze:false,sealOK:false,dummy:null,seals:0,click:false,px:s.x,py:s.y};
+  tut=(mem.tutDone||depth!==1)?null:{ // 練習（5つの説明）は地下1階だけ。2階から下では出さない
+    step:0,t:0,moved:0,run:0,froze:false,sealOK:false,dummy:null,seals:0,click:false,px:s.x,py:s.y};
   msg(depth===1?'地下1階　―　練習の階':`地下${depth}階　―　第${mem.nights+1}夜`,4);
   const th=topHabit();
   if(guide()&&th.v>=3)setTimeout(()=>msg(`……それは、あなたが「${TYPE_JA[th.k]}」に隠れる癖を知っている`,5),1800);
