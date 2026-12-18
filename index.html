@@ -450,8 +450,7 @@ function drawMap(t){
   }
   dot(P,`rgba(255,255,255,${.75+.25*Math.sin(t*6)})`,2.8);
   ctx.textAlign='right';ctx.font=`${fz(12)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.5)';
-  ctx.fillText('地図　● 御札　● 糸　■ 出口',VW-(TOUCH?14:24),TOUCH?my+mh+15:my-16);
-  ctx.fillStyle='rgba(255,80,60,.8)';if(guide())ctx.fillText(mons.some(M=>dist(P,M)<MAP_NEAR||M.state==='chase')?'赤い点＝近くの化け物':'',VW-(TOUCH?14:24),TOUCH?my+mh+34:my-32);ctx.textAlign='left';
+  ctx.textAlign='left'; // 地図の説明の文字は出さない（本人）
 }
 const QUIET0=22,SPD_K=1.6,QUIET_R=QUIET0+85/SPD_K; // この円の内側にカーソルがあれば足音が出ない
 
@@ -1214,7 +1213,7 @@ function drawHUD(t){
   const obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=3?'出口へ':`御札　${P.tal} / 3`):P.tal>=3?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / 3`;
   if(isPT()){ // 上の帯：暗くして、屋敷と文字が重ならないようにする
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
-    ctx.shadowColor='#000';ctx.shadowBlur=6;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,116+i*20));ctx.shadowBlur=0;
+    ctx.shadowColor='#000';ctx.shadowBlur=6;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,144+i*20));ctx.shadowBlur=0;
   }else fitCenter(obj,28,17,'rgba(245,225,175,.92)',F);
   // 練習の案内
   if(!tut)ptBotY=0;
@@ -1233,12 +1232,12 @@ function drawHUD(t){
   }
   // 気配メーター（化け物が近いほど赤く、心音に合わせて脈打つ）
   if(!tut){
-    const nd=nearestMon().d,k=clamp(1-nd/650,0,1),bw=Math.max(60,Math.min(200,centerW(isPT()?212:52)-130)),bx=VW/2-bw/2,by=isPT()?206:52;
+    const nd=nearestMon().d,k=clamp(1-nd/650,0,1),bw=TOUCH?70:Math.max(60,Math.min(200,centerW(52)-130)),bx=TOUCH?98:VW/2-bw/2,by=TOUCH?60:52; // スマホは御札の下
     const beat=k>0?Math.pow(Math.max(0,Math.sin(t*(2+k*5))),8):0;
-    ctx.textAlign='right';ctx.font=`${fz(13)}px ${F}`;ctx.fillStyle=k>.6?'rgba(240,90,70,.95)':'rgba(207,198,176,.7)';ctx.fillText('気配',bx-10,by+1);
+    ctx.textAlign='right';ctx.font=`${fz(13)}px ${F}`;ctx.fillStyle=k>.6?'rgba(240,90,70,.95)':'rgba(207,198,176,.7)';ctx.fillText('気配',TOUCH?28+ctx.measureText('気配').width:bx-10,by+1);
     ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(bx,by-3,bw,6);
     ctx.fillStyle=`rgba(${150+105*k|0},${120-90*k|0},${90-60*k|0},${.55+.45*beat})`;ctx.fillRect(bx,by-3,bw*k,6);
-    ctx.textAlign='left';ctx.fillStyle='rgba(207,198,176,.55)';ctx.fillText(k<=0?'なし':k<.45?'遠い':k<.7?'近い':'すぐそば',bx+bw+10,by+1);
+    ctx.textAlign='left';ctx.fillStyle='rgba(207,198,176,.55)';if(!TOUCH)ctx.fillText(k<=0?'なし':k<.45?'遠い':k<.7?'近い':'すぐそば',bx+bw+10,by+1);
   }
   // 灯の届く所にあるアイテムには、名前と効き目を出す
   for(const it of items){
@@ -1253,7 +1252,7 @@ function drawHUD(t){
   }
   pickTexts=pickTexts.filter(p=>(p.t+=1/60)<1.4);
   for(const p of pickTexts){ctx.textAlign='center';ctx.font=`bold ${fz(20)}px ${F}`;ctx.fillStyle=`rgba(255,225,150,${1-p.t/1.4})`;ctx.fillText(p.text,p.x-cam.x,p.y-cam.y-30-p.t*40);}
-  if(hud_hl.t>0){hud_hl.t-=1/60;const yy={tal:34,ito:60}[hud_hl.k];
+  if(hud_hl.t>0){hud_hl.t-=1/60;const yy={tal:34,ito:60+(TOUCH?26:0)}[hud_hl.k];
     if(yy!==undefined){ctx.fillStyle=`rgba(255,210,120,${.28*Math.min(1,hud_hl.t)*(.6+.4*Math.sin(t*12))})`;ctx.fillRect(18,yy-12,214,24);}}
   // しびれている化け物の頭上に、残り秒数を大きく
   for(const M of mons){if(M.stun<=0)continue;const x=M.x-cam.x,y=M.y-cam.y-46;
@@ -1291,11 +1290,11 @@ function drawHUD(t){
   ctx.font=`${fz(12)}px ${F}`;const ctrlW=guide()?28+Math.max(...ctrl.map(l=>ctx.measureText(l).width)):0,ctrlTop=guide()?VH-30-(ctrl.length-1)*17-12:VH;
   ctx.font=`${fz(14)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('御札',28,34);
   for(let i=0;i<3;i++){ctx.fillStyle=i<P.tal?'rgba(233,223,196,.95)':'rgba(255,255,255,.12)';ctx.fillRect(84+i*16,26,9,16);}
-  ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('赤い糸',28,60);
-  for(let i=0;i<ITO_MAX;i++){ctx.fillStyle=i<P.ito?'rgba(220,40,45,.95)':'rgba(255,255,255,.1)';ctx.fillRect(84+i*16,53,10,14);}
-  ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('灯を絞る',28,86);
-  ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(98,82,TOUCH?58:120,3);
-  ctx.fillStyle=P.hold<30?'rgba(220,90,60,.9)':'rgba(150,170,210,.85)';ctx.fillRect(98,82,(TOUCH?58:120)*P.hold/100,3);
+  ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('赤い糸',28,60+(TOUCH?26:0));
+  for(let i=0;i<ITO_MAX;i++){ctx.fillStyle=i<P.ito?'rgba(220,40,45,.95)':'rgba(255,255,255,.1)';ctx.fillRect(84+i*16,53+(TOUCH?26:0),10,14);}
+  ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('灯を絞る',28,86+(TOUCH?26:0));
+  ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(98,82+(TOUCH?26:0),TOUCH?58:120,3);
+  ctx.fillStyle=P.hold<30?'rgba(220,90,60,.9)':'rgba(150,170,210,.85)';ctx.fillRect(98,82+(TOUCH?26:0),(TOUCH?58:120)*P.hold/100,3);
   ctx.textAlign='right';
   ctx.fillStyle='rgba(207,198,176,.6)';ctx.fillText(isPT()?`地下${depth}階`:depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,TOUCH?VW-82/UIS:VW-28,30);
   if(VOL.muted){ctx.fillStyle='rgba(230,90,70,.8)';ctx.fillText(TOUCH?'音なし':'音なし（M）',TOUCH?VW-82/UIS:VW-28,52);}
@@ -1303,7 +1302,7 @@ function drawHUD(t){
    const mw=Math.max(0,...msgs.map(m=>ctx.measureText(m.text).width));
    const freeL=ctrlW+20,freeR=mb.x-20,fits=VW/2-mw/2>=freeL&&VW/2+mw/2<=freeR;
    let y=fits?VH-36:Math.min(ctrlTop,mb.y)-22;
-   if(TOUCH){y=isPT()?236:98;ctx.shadowColor='#000';ctx.shadowBlur=8;for(let i=msgs.length-1;i>=Math.max(0,msgs.length-(isPT()?1:2));i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F);y+=(fz(18)+6)*n+4;}ctx.shadowBlur=0;}
+   if(TOUCH){y=isPT()?210:98;ctx.shadowColor='#000';ctx.shadowBlur=8;for(let i=msgs.length-1;i>=Math.max(0,msgs.length-(isPT()?1:2));i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F);y+=(fz(18)+6)*n+4;}ctx.shadowBlur=0;}
    else for(let i=msgs.length-1;i>=0;i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);
      const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F,true);y-=26*n+4;}}
   ctx.textAlign='left';
