@@ -35,6 +35,9 @@ body.touch .box button{font-size:14px;padding:8px 14px}
 .box button{background:none;border:1px solid #4a4236;color:#8a7f6a;font:inherit;font-size:12px;padding:4px 12px;cursor:pointer;margin-top:8px}
 .box button:hover{color:#cfc6b0;border-color:#8a7f6a}
 .center{text-align:center}
+.box .menu{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:10px}
+.box .menu button,.box button.big,.box button.back{font-size:16px;padding:10px 22px;min-width:220px;color:#cfc6b0;border-color:#6a5f4e}
+.box button.big{margin-top:18px}
 @keyframes bl{50%{opacity:.35}}
 </style>
 </head>
@@ -629,6 +632,7 @@ document.addEventListener('input',e=>{
 });
 document.getElementById('ov').addEventListener('click',e=>{
   if(e.target.tagName==='BUTTON'||e.target.tagName==='INPUT')return;
+  if(ovKind==='options'||ovKind==='howto')return; // 設定の画面では、ボタン以外を押しても始まらない
   AU.init();
   if(state==='title'||state==='dead'||state==='win'){newNight();}
   state='play';hideOverlay();
@@ -639,11 +643,14 @@ function habitLines(){
   if(!arr.length)return'それはまだ、あなたを知らない。';
   return'それが知っている癖：'+arr.map(x=>`${TYPE_JA[x.k]}${x.v>=3?'（確信）':''}`).join('、');
 }
+let ovKind='';
+function bindMute(){const m=document.getElementById('mute');if(!m)return;m.onclick=e=>{AU.init();VOL.muted=!VOL.muted;saveVol();AU.setVolume();e.target.textContent=VOL.muted?'音を出す':'音を消す';const v=document.getElementById('volv');if(v)v.textContent=VOL.muted?'消音中':Math.round(VOL.v*100);};}
 function showOverlay(kind){
   const b=document.getElementById('ovbox');
-  if(kind==='title'){
-    b.innerHTML=`<h1>灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
-    <div style="font-size:19px;color:#f0e2c0">目的：屋敷で<span class="k">御札を3枚</span>集めて、<span class="k">出口の階段</span>から地下へ降りる。</div>
+  ovKind=kind;
+  setTimeout(bindMute,0);
+  const volRow=`<div style="margin-top:10px;font-size:14px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>`;
+  const howto=`<div style="font-size:19px;color:#f0e2c0">目的：屋敷で<span class="k">御札を3枚</span>集めて、<span class="k">出口の階段</span>から地下へ降りる。</div>
     <div style="margin:6px 0 16px">化け物に触れられたら終わり。地下へ行くほど広く、暗く、化け物が増える。</div>
     ${TOUCH?`<div><span class="k">画面の左半分</span>　指を置いてずらすと、その方向へ歩く。大きくずらすほど速いが、うるさい</div>
     <div><span class="k">「灯」ボタン</span>　押している間、灯が小さくなる。その間は襲われず、化け物は離れていく（動けない・長くは続かない）</div>
@@ -652,20 +659,38 @@ function showOverlay(kind){
     <div><span class="k">左ボタン</span>　押している間、灯が小さくなる。その間は襲われず、化け物は離れていく（動けない・長くは続かない）</div>
     <div><span class="k">右ボタンで線を描く</span>　化け物を囲んで離すと6秒しびれる（赤い糸を1本使う）</div>
     <div><span class="k">スペース</span>　一時停止</div>`}
-    <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
-    <div class="small" style="font-size:13px;color:#8a7f6a">地下1階は練習の階です（説明が出るのはこの階だけ）。<br>化け物は、あなたが<span class="warn">どんな場所に隠れるか</span>を覚えます。同じ隠れ方は通じなくなります。</div>
+    <div class="small" style="font-size:13px;color:#8a7f6a">地下1階は練習の階です。<br>化け物は、あなたが<span class="warn">どんな場所に隠れるか</span>を覚えます。同じ隠れ方は通じなくなります。</div>`;
+  const first=!mem.tutDone&&mem.nights===0; // 説明はいちばん最初だけ。あとは「設定」から見られる
+  if(kind==='title'){
+    b.innerHTML=`<h1>灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
+    ${first?howto+volRow:''}
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}始める ―</div>
-    <div class="small">ヘッドホン推奨。${TOUCH?'右上の「II」':'スペース'}で一時停止。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}<br>${habitLines()}</div>
-    <button id="retut">操作の練習をもう一度</button> <button id="wipe">記録と化け物の記憶を消す</button>`;
-    document.getElementById('retut').onclick=()=>{mem.tutDone=false;mem.depth=1;saveMem();document.getElementById('retut').textContent='次の夜は練習から始まります';};
-    document.getElementById('wipe').onclick=()=>{try{localStorage.removeItem(MEMKEY);}catch(e){}mem=freshMem();showOverlay('title');};
+    <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
+    <button id="opt" class="big">設定</button>`;
+    document.getElementById('opt').onclick=()=>showOverlay('options');
+  }else if(kind==='options'){
+    b.innerHTML=`<div class="center"><h1 style="font-size:34px;letter-spacing:.3em">設定</h1>
+    <div class="menu">
+    <button id="o-howto">遊び方を見る</button>
+    <button id="o-tut">練習をもう一度やる</button>
+    ${volRow}
+    <button id="mute">${VOL.muted?'音を出す':'音を消す'}</button>
+    <button id="wipe">記録と化け物の記憶を消す</button>
+    <button id="o-back" class="back">戻る</button></div>
+    <div class="small">${habitLines()}</div></div>`;
+    document.getElementById('o-howto').onclick=()=>showOverlay('howto');
+    document.getElementById('o-tut').onclick=e=>{mem.tutDone=false;mem.depth=1;saveMem();e.target.textContent='次は練習から始まります（地下1階）';};
+    document.getElementById('wipe').onclick=e=>{if(e.target.dataset.ok){try{localStorage.removeItem(MEMKEY);}catch(_){}mem=freshMem();showOverlay('options');}else{e.target.dataset.ok=1;e.target.textContent='本当に消す？（もう一度押す）';}};
+    document.getElementById('o-back').onclick=()=>showOverlay('title');
+  }else if(kind==='howto'){
+    b.innerHTML=`<h1 style="font-size:30px;letter-spacing:.3em">遊び方</h1>${howto}<div class="center"><button id="o-back" class="back">戻る</button></div>`;
+    document.getElementById('o-back').onclick=()=>showOverlay('options');
   }else if(kind==='pause'){
     b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1><div class="small">${habitLines()}</div>
     <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
     <div class="go">― ${TOUCH?'画面を押して戻る':'クリックかスペースで戻る'} ―</div>
     <button id="mute" style="margin-top:18px">${VOL.muted?'音を出す':'音を消す'}</button> <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
     <div class="small" style="font-size:12px;color:#8a7f6a">今の階は最初からやり直しになります</div></div>`;
-    document.getElementById('mute').onclick=e=>{AU.init();VOL.muted=!VOL.muted;saveVol();AU.setVolume();e.target.textContent=VOL.muted?'音を出す':'音を消す';const v=document.getElementById('volv');if(v)v.textContent=VOL.muted?'消音中':Math.round(VOL.v*100);};
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
@@ -1210,8 +1235,9 @@ function drawHUD(t){
   if(guide())ctx.fillText(P.cover?'灯を小さくしている（襲われない）':run?'走る':'静かに歩く',curX+18,curY+1);ctx.globalAlpha=1;
   // 投げている石
   // 目的
-  const obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=3?'出口へ':`御札　${P.tal} / 3`):P.tal>=3?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / 3`;
-  if(isPT()){ // 上の帯：暗くして、屋敷と文字が重ならないようにする
+  let obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=3?'出口へ':`御札　${P.tal} / 3`):P.tal>=3?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / 3`;
+  if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=3?'目的　出口の階段へ':'目的　御札を集める'):(P.tal>=3?'出口へ':''); // 数は御札のマークの右に出す
+  if(isPT()){
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
     ctx.shadowColor='#000';ctx.shadowBlur=6;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,144+i*20));ctx.shadowBlur=0;
   }else fitCenter(obj,28,17,'rgba(245,225,175,.92)',F);
@@ -1232,7 +1258,7 @@ function drawHUD(t){
   }
   // 気配メーター（化け物が近いほど赤く、心音に合わせて脈打つ）
   if(!tut){
-    const nd=nearestMon().d,k=clamp(1-nd/650,0,1),bw=TOUCH?70:Math.max(60,Math.min(200,centerW(52)-130)),bx=TOUCH?98:VW/2-bw/2,by=TOUCH?60:52; // スマホは御札の下
+    const nd=nearestMon().d,k=clamp(1-nd/650,0,1),bw=TOUCH?70:Math.max(60,Math.min(200,centerW(52)-130)),bx=TOUCH?98:VW/2-bw/2,by=TOUCH?86:52; // スマホは赤い糸の下（灯を絞るのすぐ上）
     const beat=k>0?Math.pow(Math.max(0,Math.sin(t*(2+k*5))),8):0;
     ctx.textAlign='right';ctx.font=`${fz(13)}px ${F}`;ctx.fillStyle=k>.6?'rgba(240,90,70,.95)':'rgba(207,198,176,.7)';ctx.fillText('気配',TOUCH?28+ctx.measureText('気配').width:bx-10,by+1);
     ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(bx,by-3,bw,6);
@@ -1252,7 +1278,7 @@ function drawHUD(t){
   }
   pickTexts=pickTexts.filter(p=>(p.t+=1/60)<1.4);
   for(const p of pickTexts){ctx.textAlign='center';ctx.font=`bold ${fz(20)}px ${F}`;ctx.fillStyle=`rgba(255,225,150,${1-p.t/1.4})`;ctx.fillText(p.text,p.x-cam.x,p.y-cam.y-30-p.t*40);}
-  if(hud_hl.t>0){hud_hl.t-=1/60;const yy={tal:34,ito:60+(TOUCH?26:0)}[hud_hl.k];
+  if(hud_hl.t>0){hud_hl.t-=1/60;const yy={tal:34,ito:60}[hud_hl.k];
     if(yy!==undefined){ctx.fillStyle=`rgba(255,210,120,${.28*Math.min(1,hud_hl.t)*(.6+.4*Math.sin(t*12))})`;ctx.fillRect(18,yy-12,214,24);}}
   // しびれている化け物の頭上に、残り秒数を大きく
   for(const M of mons){if(M.stun<=0)continue;const x=M.x-cam.x,y=M.y-cam.y-46;
@@ -1290,8 +1316,9 @@ function drawHUD(t){
   ctx.font=`${fz(12)}px ${F}`;const ctrlW=guide()?28+Math.max(...ctrl.map(l=>ctx.measureText(l).width)):0,ctrlTop=guide()?VH-30-(ctrl.length-1)*17-12:VH;
   ctx.font=`${fz(14)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('御札',28,34);
   for(let i=0;i<3;i++){ctx.fillStyle=i<P.tal?'rgba(233,223,196,.95)':'rgba(255,255,255,.12)';ctx.fillRect(84+i*16,26,9,16);}
-  ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('赤い糸',28,60+(TOUCH?26:0));
-  for(let i=0;i<ITO_MAX;i++){ctx.fillStyle=i<P.ito?'rgba(220,40,45,.95)':'rgba(255,255,255,.1)';ctx.fillRect(84+i*16,53+(TOUCH?26:0),10,14);}
+  if(TOUCH){ctx.fillStyle='rgba(233,223,196,.9)';ctx.fillText(`${P.tal}/3`,140,34);} // 御札の数はマークの右
+  ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('赤い糸',28,60);
+  for(let i=0;i<ITO_MAX;i++){ctx.fillStyle=i<P.ito?'rgba(220,40,45,.95)':'rgba(255,255,255,.1)';ctx.fillRect(84+i*16,53,10,14);}
   ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('灯を絞る',28,86+(TOUCH?26:0));
   ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(98,82+(TOUCH?26:0),TOUCH?58:120,3);
   ctx.fillStyle=P.hold<30?'rgba(220,90,60,.9)':'rgba(150,170,210,.85)';ctx.fillRect(98,82+(TOUCH?26:0),(TOUCH?58:120)*P.hold/100,3);
