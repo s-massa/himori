@@ -52,7 +52,11 @@ let VW=0,VH=0,vignette=null;
 // スマホ：指で遊ぶ。画面が小さい時は全体を縮めて、パソコンと同じくらいの範囲が見えるようにする
 let TOUCH=matchMedia('(pointer:coarse)').matches,UIS=1;
 const isPT=()=>TOUCH&&VH>VW; // スマホ縦向き
-const fz=n=>Math.round(n*(TOUCH?1.18:1)); // スマホは文字をさらに大きく
+// 縦向きの画面割り：上の帯（表示と地図）／真ん中（屋敷）／下（練習の箱・灯ボタン）
+const PT_TOP=262;let ptBotY=0;
+const ptBottom=()=>ptBotY||VH-130/UIS;
+const camOffY=()=>isPT()?(PT_TOP+(ptBottom()-PT_TOP)/2):VH/2; // 自分を真ん中の空いた所に置く
+const fz=n=>Math.round(n*(TOUCH?1.08:1)); // スマホは文字をさらに大きく
 const T=64;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -61,7 +65,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 
 function resize(){
-  UIS=TOUCH?Math.min(1.7,Math.max(.6,Math.min(innerWidth,innerHeight)/325)):1; // スマホは画面全体を拡大（短い辺＝約325）
+  UIS=TOUCH?Math.min(1.7,Math.max(.6,Math.min(innerWidth,innerHeight)/360)):1; // スマホは画面全体を拡大（短い辺＝約325）
   document.body.classList.toggle('touch',TOUCH);
   VW=cv.width=Math.round(innerWidth/UIS);VH=cv.height=Math.round(innerHeight/UIS);cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';
   lightCv.width=VW;lightCv.height=VH;
@@ -446,7 +450,7 @@ function drawMap(t){
   }
   dot(P,`rgba(255,255,255,${.75+.25*Math.sin(t*6)})`,2.8);
   ctx.textAlign='right';ctx.font=`${fz(12)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.5)';
-  ctx.fillText('地図　● 御札　● 糸　■ 出口',VW-(TOUCH?14:24),TOUCH?my+mh+16:my-16);
+  ctx.fillText('地図　● 御札　● 糸　■ 出口',VW-(TOUCH?14:24),TOUCH?my+mh+15:my-16);
   ctx.fillStyle='rgba(255,80,60,.8)';if(guide())ctx.fillText(mons.some(M=>dist(P,M)<MAP_NEAR||M.state==='chase')?'赤い点＝近くの化け物':'',VW-(TOUCH?14:24),TOUCH?my+mh+34:my-32);ctx.textAlign='left';
 }
 const QUIET0=22,SPD_K=1.6,QUIET_R=QUIET0+85/SPD_K; // この円の内側にカーソルがあれば足音が出ない
@@ -476,8 +480,8 @@ function updateTut(dt){
   if(tut.step===2)done=P.coverT>2;
   if(tut.step===3){
     if(!tut.dummy){ // 練習用の人形を、見える所に置く
-      let best=null;for(const t of floorTiles){const q=tc(t),d=dist(q,P);if(d>110&&d<230&&hasLOS(P.x,P.y,q.x,q.y)&&(isPT()?q.y<P.y-60:!TOUCH||q.x>P.x+60)){best=q;break;}}
-      tut.dummy=best||{x:P.x+120,y:P.y}; // スマホは右側（左下は練習の箱）
+      let best=null;for(const t of floorTiles){const q=tc(t),d=dist(q,P);if(d>110&&d<230&&hasLOS(P.x,P.y,q.x,q.y)&&(isPT()?q.x>P.x+60&&q.x<P.x+140&&Math.abs(q.y-P.y)<60:!TOUCH||q.x>P.x+60)){best=q;break;}}
+      tut.dummy=best||{x:P.x+(isPT()?100:120),y:P.y}; // スマホは右側（左下は練習の箱）
     }
     done=tut.sealOK&&!drawing;
   }
@@ -509,7 +513,7 @@ function newNight(){
     const far=floorTiles.filter(t=>dist(tc(t),s)>700&&!isWall(t%W,(t/W)|0));
     if(far.length){const t=far[(Math.random()*far.length)|0];items.push({type:'corpse',t,...tc(t),got:false,ph:0,seed:(Math.random()*1e6)|0});}
   }
-  cam={x:P.x-VW/2,y:P.y-VH/2};
+  cam={x:P.x-VW/2,y:P.y-camOffY()};
   msgs=[];ripples=[];seals=[];phantoms=[];ghost=null;
   inputQ=[];drawing=false;penPts=[];leftDown=false;
   tTotal=0;shake=0;flash=0;redFlash=0;stingCD=0;
@@ -1040,7 +1044,7 @@ function render(dt){
   renderT+=dt;
   const t=renderT;
   if(!P){ctx.fillStyle='#000';ctx.fillRect(0,0,VW,VH);return;}
-  const tx=P.x-VW/2,ty=P.y-VH/2;
+  const tx=P.x-VW/2,ty=P.y-camOffY();
   cam.x=lerp(cam.x,tx,Math.min(1,dt*6));cam.y=lerp(cam.y,ty,Math.min(1,dt*6));
   let sx=0,sy=0;
   const sh=shake*10+(P.san<30?(30-P.san)*.08:0);
@@ -1169,10 +1173,10 @@ function centerW(y){if(isPT()){return y>195?VW-28:Math.max(120,VW-2*175);}
   if(TOUCH){const ml=explored?VW-14-W*MS*mapSc():VW-120;return Math.max(150,2*Math.min(VW/2-(tut&&y>95?VW*.42+14:175),ml-VW/2-12));}
   return Math.max(160,2*Math.min(VW/2-HUD_L,y<66?VW-200-VW/2:VW/2-28));}
 // 中央に文字を書く。入りきらなければ文字を小さくする（それでも無理なら2行に折る）
-function fitCenter(text,y,size,col,F){
+function fitCenter(text,y,size,col,F,up){
   const maxW=centerW(y);let sz=fz(size);ctx.textAlign='center';ctx.fillStyle=col;
-  do{ctx.font=`${sz}px ${F}`;if(ctx.measureText(text).width<=maxW){ctx.fillText(text,VW/2,y);return 1;}sz--;}while(sz>=12);
-  const ls=wrapText(text,maxW);ls.forEach((l,i)=>ctx.fillText(l,VW/2,y+i*(sz+5)));return ls.length;
+  do{ctx.font=`${sz}px ${F}`;if(ctx.measureText(text).width<=maxW){ctx.fillText(text,VW/2,y);return 1;}sz--;}while(sz>=(TOUCH?Math.max(12,fz(size)-3):12)); // スマホは小さくしすぎず折り返す
+  const ls=wrapText(text,maxW),y0=up?y-(ls.length-1)*(sz+5):y;ls.forEach((l,i)=>ctx.fillText(l,VW/2,y0+i*(sz+5)));return ls.length; // 上へ積む時は2行目が下の文字に重ならないように
 }
 // 次の目的地（いちばん道のりが近い御札、全部取ったら出口）までの道。0.25秒ごとに計算し直す
 let gp={t:-1,path:null,tgt:null};
@@ -1207,12 +1211,17 @@ function drawHUD(t){
   // 投げている石
   // 目的
   const obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=3?'出口へ':`御札　${P.tal} / 3`):P.tal>=3?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / 3`;
-  fitCenter(obj,isPT()?212:28,17,'rgba(245,225,175,.92)',F);
+  if(isPT()){ // 上の帯：暗くして、屋敷と文字が重ならないようにする
+    ctx.fillStyle='rgba(0,0,0,.82)';ctx.fillRect(0,0,VW,PT_TOP);ctx.fillStyle='rgba(233,180,104,.25)';ctx.fillRect(0,PT_TOP,VW,1);
+    const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
+    wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,116+i*20));
+  }else fitCenter(obj,28,17,'rgba(245,225,175,.92)',F);
   // 練習の案内
+  if(!tut)ptBotY=0;
   if(tut){
     const s=Object.assign({},TUT[tut.step],TOUCH?TUT_TOUCH[tut.step]:{}),rL=HUD_L,rR=VW-24,bw=isPT()?VW-20:TOUCH?Math.min(310,VW*.42):Math.max(260,Math.min(560,rR-rL)),bx=TOUCH?10:Math.max(rL,Math.min(VW/2-bw/2,rR-bw)); // スマホは左側に出して、自分の姿を隠さない
     ctx.font=`${fz(16)}px ${F}`;const lines=wrapText(s.text,bw-48);
-    const bh=96+lines.length*26+(wrapText('▶ '+s.goal,bw-48).length-1)*24,by=isPT()?VH-bh-130/UIS:TOUCH?Math.max(98,VH-bh-10):56;
+    const bh=96+lines.length*26+(wrapText('▶ '+s.goal,bw-48).length-1)*24,by=isPT()?VH-bh-130/UIS:TOUCH?Math.max(98,VH-bh-10):56;if(isPT())ptBotY=by-6;
     ctx.fillStyle='rgba(8,6,4,.82)';ctx.fillRect(bx,by,bw,bh);
     ctx.strokeStyle='rgba(233,180,104,.5)';ctx.lineWidth=1;ctx.strokeRect(bx+.5,by+.5,bw-1,bh-1);
     ctx.textAlign='left';ctx.font=`${fz(13)}px ${F}`;ctx.fillStyle='rgba(233,180,104,.9)';
@@ -1224,7 +1233,7 @@ function drawHUD(t){
   }
   // 気配メーター（化け物が近いほど赤く、心音に合わせて脈打つ）
   if(!tut){
-    const nd=nearestMon().d,k=clamp(1-nd/650,0,1),bw=Math.max(60,Math.min(200,centerW(isPT()?240:52)-130)),bx=VW/2-bw/2,by=isPT()?240:52;
+    const nd=nearestMon().d,k=clamp(1-nd/650,0,1),bw=Math.max(60,Math.min(200,centerW(isPT()?212:52)-130)),bx=VW/2-bw/2,by=isPT()?206:52;
     const beat=k>0?Math.pow(Math.max(0,Math.sin(t*(2+k*5))),8):0;
     ctx.textAlign='right';ctx.font=`${fz(13)}px ${F}`;ctx.fillStyle=k>.6?'rgba(240,90,70,.95)':'rgba(207,198,176,.7)';ctx.fillText('気配',bx-10,by+1);
     ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(bx,by-3,bw,6);
@@ -1255,15 +1264,15 @@ function drawHUD(t){
     ctx.fillText(Math.ceil(M.stun),x,y+1);}
   // 見つかった時・止めている時
   if(!tut&&drawing){
-    fitCenter(`止めている　あと${Math.max(0,SEAL_MAX-drawT).toFixed(1)}秒　― 囲んで離せ ―`,(isPT()?VH-118:TOUCH?VH-34:84),18,'rgba(255,215,140,.95)',F);
+    fitCenter(`止めている　あと${Math.max(0,SEAL_MAX-drawT).toFixed(1)}秒　― 囲んで離せ ―`,(isPT()?Math.min(VH-118,ptBottom()-18):TOUCH?VH-34:84),18,'rgba(255,215,140,.95)',F);
   }else if(!tut&&freezeT>0){
-    fitCenter(`化け物が止まっている　あと${freezeT.toFixed(1)}秒`,(isPT()?VH-118:TOUCH?VH-34:84),18,'rgba(255,215,140,.95)',F);
+    fitCenter(`化け物が止まっている　あと${freezeT.toFixed(1)}秒`,(isPT()?Math.min(VH-118,ptBottom()-18):TOUCH?VH-34:84),18,'rgba(255,215,140,.95)',F);
   }else if(!tut&&mons.some(m=>m.stun>0)){
     const st=Math.max(...mons.map(m=>m.stun));
-    fitCenter(`しびれている　あと ${st.toFixed(1)} 秒`,(isPT()?VH-118:TOUCH?VH-34:86),22,st<2?'rgba(255,120,90,.95)':'rgba(255,215,140,.95)',F);
+    fitCenter(`しびれている　あと ${st.toFixed(1)} 秒`,(isPT()?Math.min(VH-118,ptBottom()-18):TOUCH?VH-34:86),22,st<2?'rgba(255,120,90,.95)':'rgba(255,215,140,.95)',F);
   }else if(!tut&&mons.some(m=>m.state==='chase')){
-    fitCenter('見つかった ― 逃げろ',(isPT()?VH-118:TOUCH?VH-34:86),26,`rgba(230,70,55,${.7+.3*Math.sin(t*10)})`,F);
-    if(guide())fitCenter(P.hold>20?(TOUCH?'「灯」ボタンで灯を小さくすれば襲われない':'左ボタンで灯を小さくすれば襲われない'):P.ito>0?(TOUCH?'右半分を指でなぞって囲め':'右ボタンで囲め'):'走って視界から外れろ',(isPT()?VH-148:TOUCH?VH-64:114),14,'rgba(230,200,180,.8)',F);
+    fitCenter('見つかった ― 逃げろ',(isPT()?Math.min(VH-118,ptBottom()-18):TOUCH?VH-34:86),26,`rgba(230,70,55,${.7+.3*Math.sin(t*10)})`,F);
+    if(guide())fitCenter(P.hold>20?(TOUCH?'「灯」ボタンで灯を小さくすれば襲われない':'左ボタンで灯を小さくすれば襲われない'):P.ito>0?(TOUCH?'右半分を指でなぞって囲め':'右ボタンで囲め'):'走って視界から外れろ',(isPT()?Math.min(VH-148,ptBottom()-48):TOUCH?VH-64:114),14,'rgba(230,200,180,.8)',F);
   }
   // 今いる場所の隠れ方が覚えられているか（隠れる前に分かるように）
   if(!tut){
@@ -1294,9 +1303,9 @@ function drawHUD(t){
    const mw=Math.max(0,...msgs.map(m=>ctx.measureText(m.text).width));
    const freeL=ctrlW+20,freeR=mb.x-20,fits=VW/2-mw/2>=freeL&&VW/2+mw/2<=freeR;
    let y=fits?VH-36:Math.min(ctrlTop,mb.y)-22;
-   if(TOUCH){y=isPT()?272:98;for(let i=msgs.length-1;i>=Math.max(0,msgs.length-2);i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F);y+=26*n+4;}}
+   if(TOUCH){y=isPT()?236:98;ctx.shadowColor='#000';ctx.shadowBlur=8;for(let i=msgs.length-1;i>=Math.max(0,msgs.length-(isPT()?1:2));i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F);y+=(fz(18)+6)*n+4;}ctx.shadowBlur=0;}
    else for(let i=msgs.length-1;i>=0;i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);
-     const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F);y-=26*n+4;}}
+     const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F,true);y-=26*n+4;}}
   ctx.textAlign='left';
 }
 
