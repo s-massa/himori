@@ -23,6 +23,8 @@ body.touch #ov .box{margin:auto}
 body.touch .box{padding:18px 26px;font-size:14px;line-height:1.7}
 body.touch .box h1{font-size:40px}
 body.touch .box button{font-size:14px;padding:8px 14px}
+body.touch .box .small{font-size:15px!important;color:#a89c84!important;line-height:1.7}
+body.touch .box .sub{font-size:15px}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);transition:opacity .6s}
 #ov.hide{opacity:0;pointer-events:none}
 .box{max-width:580px;padding:40px 44px;text-align:left;line-height:1.9;letter-spacing:.04em}
@@ -438,8 +440,8 @@ function drawMap(t){
   if(!explored)return;
   if(mapDirty&&((t*20)|0)%3===0)rebuildMap();
   const sc=mapSc();
-  const mw=W*MS*sc,mh=H*MS*sc,mx=VW-mw-(TOUCH?14:24),my=TOUCH?60:VH-mh-24; // スマホは右上（右下はボタン）
-  ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(mx-6,my-6,mw+12,mh+12);
+  const mw=W*MS*sc,mh=H*MS*sc,mx=VW-mw-(TOUCH?14:24),my=TOUCH?76/UIS:VH-mh-24; // 一時停止ボタンの下 // スマホは右上（右下はボタン）
+  ctx.fillStyle=TOUCH?'rgba(0,0,0,.92)':'rgba(0,0,0,.55)';ctx.fillRect(mx-6,my-6,mw+12,mh+12); // スマホは地図の下が透けないように
   ctx.strokeStyle='rgba(207,198,176,.25)';ctx.lineWidth=1;ctx.strokeRect(mx-6.5,my-6.5,mw+13,mh+13);
   ctx.drawImage(mapCv,mx,my,mw,mh);
   const k=MS*sc/T,dot=(p,col,r)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(mx+p.x*k,my+p.y*k,r*(TOUCH?1.5:1),0,7);ctx.fill();};
@@ -1283,6 +1285,7 @@ function drawHUD(t){
   // しびれている化け物の頭上に、残り秒数を大きく
   for(const M of mons){if(M.stun<=0)continue;const x=M.x-cam.x,y=M.y-cam.y-46;
     if(x<-40||y<-40||x>VW+40||y>VH+40)continue;
+    if(TOUCH&&y<76/UIS+130)continue; // スマホ：上の表示・地図に重なる所では出さない（下の「しびれている あと○秒」で分かる）
     ctx.strokeStyle='rgba(255,215,130,.25)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(x,y,22,0,7);ctx.stroke();
     ctx.strokeStyle='rgba(255,215,130,.95)';ctx.beginPath();ctx.arc(x,y,22,-Math.PI/2,-Math.PI/2+Math.PI*2*M.stun/SEAL_STUN);ctx.stroke();
     ctx.textAlign='center';ctx.font=`bold ${fz(20)}px ${F}`;ctx.fillStyle=M.stun<2?`rgba(255,120,90,${.7+.3*Math.sin(t*14)})`:'#ffe7b0';
@@ -1323,7 +1326,8 @@ function drawHUD(t){
   ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(98,82+(TOUCH?26:0),TOUCH?58:120,3);
   ctx.fillStyle=P.hold<30?'rgba(220,90,60,.9)':'rgba(150,170,210,.85)';ctx.fillRect(98,82+(TOUCH?26:0),(TOUCH?58:120)*P.hold/100,3);
   ctx.textAlign='right';
-  ctx.fillStyle='rgba(207,198,176,.6)';ctx.fillText(isPT()?`地下${depth}階`:depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,TOUCH?VW-82/UIS:VW-28,30);
+  if(TOUCH)ctx.font=`bold ${fz(17)}px ${F}`;
+  ctx.fillStyle=TOUCH?'rgba(232,222,200,.9)':'rgba(207,198,176,.6)';ctx.fillText(isPT()?`地下${depth}階`:depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,TOUCH?VW-82/UIS:VW-28,30);
   if(VOL.muted){ctx.fillStyle='rgba(230,90,70,.8)';ctx.fillText(TOUCH?'音なし':'音なし（M）',TOUCH?VW-82/UIS:VW-28,52);}
   {const mb=mapBox();ctx.font=`${fz(18)}px ${F}`;
    const mw=Math.max(0,...msgs.map(m=>ctx.measureText(m.text).width));
