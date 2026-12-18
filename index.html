@@ -2,11 +2,29 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>灯守（ひもり）</title>
 <meta name="claude:search" content="マウスで遊ぶ見下ろし型のアクションホラーゲーム。暗い屋敷をろうそくの灯で進み、御札を3枚集めて出口の階段から地下へ降りていく。右ボタンで線を描いて化け物を囲むとしびれ、左ボタンで灯を小さくすると身を守れる。階ごとに屋敷の形が変わり、地下へ行くほど広くなる。">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Yu Mincho","YuMincho","Hiragino Mincho ProN","MS PMincho",serif;color:#cfc6b0;user-select:none}
-canvas{display:block;cursor:none}
+canvas{display:block;cursor:none;touch-action:none}
+body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#ov{z-index:5;overflow:auto}
+#tc{display:none}
+body.touch.playing #tc{display:block}
+body.touch #ov{align-items:flex-start}
+body.touch #ov .box{margin:auto}
+.tb{position:fixed;z-index:3;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#e8dcc0;font-size:17px;letter-spacing:.1em;border:1.5px solid rgba(233,180,104,.55);background:rgba(20,14,8,.55);touch-action:none}
+.tb.on{background:rgba(233,150,70,.55);border-color:#ffd9a0;color:#fff}
+.tb.off{opacity:.35}
+#b-light{right:calc(22px + env(safe-area-inset-right));bottom:22px;width:92px;height:92px}
+#b-ito{right:calc(128px + env(safe-area-inset-right));bottom:26px;width:70px;height:70px;font-size:15px}
+#b-pause{right:calc(12px + env(safe-area-inset-right));top:10px;width:44px;height:44px;border-radius:10px;font-size:15px;letter-spacing:0}
+#rot{display:none;position:fixed;inset:0;z-index:9;background:#000;color:#e8dcc0;align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:2}
+@media (orientation:portrait) and (pointer:coarse){#rot{display:flex}}
+body.touch .box{padding:18px 26px;font-size:14px;line-height:1.7}
+body.touch .box h1{font-size:40px}
+body.touch .box button{font-size:14px;padding:8px 14px}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72);transition:opacity .6s}
 #ov.hide{opacity:0;pointer-events:none}
 .box{max-width:580px;padding:40px 44px;text-align:left;line-height:1.9;letter-spacing:.04em}
@@ -25,12 +43,16 @@ canvas{display:block;cursor:none}
 <body>
 <canvas id="c"></canvas>
 <div id="ov"><div class="box" id="ovbox"></div></div>
+<div id="tc"><div class="tb" id="b-light">灯</div><div class="tb" id="b-ito">糸</div><div class="tb" id="b-pause">II</div></div>
+<div id="rot">スマホを横向きにしてください<br><span style="font-size:14px;color:#8a7f6a">このゲームは横向きで遊びます</span></div>
 <script>
 'use strict';
 // ================= 基本 =================
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 const lightCv=document.createElement('canvas'),lctx=lightCv.getContext('2d');
 let VW=0,VH=0,vignette=null;
+// スマホ：指で遊ぶ。画面が小さい時は全体を縮めて、パソコンと同じくらいの範囲が見えるようにする
+let TOUCH=matchMedia('(pointer:coarse)').matches,UIS=1;
 const T=64;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -39,7 +61,8 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}}
 
 function resize(){
-  VW=cv.width=innerWidth;VH=cv.height=innerHeight;
+  UIS=TOUCH?Math.min(1,innerHeight/560):1;document.body.classList.toggle('touch',TOUCH);
+  VW=cv.width=Math.round(innerWidth/UIS);VH=cv.height=Math.round(innerHeight/UIS);cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';
   lightCv.width=VW;lightCv.height=VH;
   vignette=document.createElement('canvas');vignette.width=VW;vignette.height=VH;
   const g=vignette.getContext('2d');
@@ -400,13 +423,13 @@ function rebuildMap(){
   }
   mapDirty=false;
 }
-function mapBox(){if(!explored)return{x:VW,y:VH};const sc=Math.min(1,260/(W*MS),190/(H*MS));return{x:VW-W*MS*sc-30,y:VH-H*MS*sc-30-38};}
+function mapBox(){if(!explored)return{x:VW,y:VH};const sc=Math.min(1,(TOUCH?210:260)/(W*MS),(TOUCH?150:190)/(H*MS));return TOUCH?{x:VW-215/UIS,y:VH-125/UIS}:{x:VW-W*MS*sc-30,y:VH-H*MS*sc-30-38};}
 const MAP_NEAR=520;
 function drawMap(t){
   if(!explored)return;
   if(mapDirty&&((t*20)|0)%3===0)rebuildMap();
-  const sc=Math.min(1,260/(W*MS),190/(H*MS));
-  const mw=W*MS*sc,mh=H*MS*sc,mx=VW-mw-24,my=VH-mh-24;
+  const sc=Math.min(1,(TOUCH?210:260)/(W*MS),(TOUCH?150:190)/(H*MS));
+  const mw=W*MS*sc,mh=H*MS*sc,mx=VW-mw-24,my=TOUCH?110:VH-mh-24; // スマホは右上（右下はボタン）
   ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(mx-6,my-6,mw+12,mh+12);
   ctx.strokeStyle='rgba(207,198,176,.25)';ctx.lineWidth=1;ctx.strokeRect(mx-6.5,my-6.5,mw+13,mh+13);
   ctx.drawImage(mapCv,mx,my,mw,mh);
@@ -434,6 +457,15 @@ const TUT=[
   {title:'囲んでしびれさせる',text:'右ボタンを押したまま線を描くと、描いている間は化け物が止まります。化け物をぐるっと囲んで離すと、しびれて6秒動けなくなります。形は自由です。囲むには「赤い糸」が1本要ります（屋敷で拾える。練習では減りません）。',goal:'目の前の人形を、右ボタンで囲む'},
   {title:'目的',text:'屋敷のどこかにある「御札」を3枚集め、出口の「下り階段」へ。矢印はありません。右下の地図を見ながら、自分で探してください。化け物が近づくと、鐘と息づかいが聞こえ、上の「気配」が赤くなります。触れられたら終わりです。',goal:'左クリックで始める'}
 ];
+// スマホ（指）で遊ぶ時の練習の文
+const TUT_TOUCH=[
+  {text:'画面のどこかに指を置いて、行きたい方へ少しずらすと、その方向へ歩きます。指を離すと止まります。少しだけずらすと、静かに歩きます。',goal:'少し歩いてみる'},
+  {text:'指を大きくずらすと走ります。速いけれど、足音（白い波）が広がり、届いた化け物に気づかれます。',goal:'指を大きくずらして走る'},
+  {text:'右下の「灯」ボタンを押している間、灯が小さくなります。その間は化け物に襲われず、近くの化け物は遠くへ離れていきます。灯を戻すと、化け物はあなたのいた場所へ戻ってくるので、その前に移動しましょう。ただし動けず、左上の「灯を絞る」ゲージが減ります（離すと戻る）。',goal:'「灯」ボタンを2秒押し続ける'},
+  {text:'「糸」ボタンを押してから、指で線を描きます。描いている間は化け物が止まります。化け物をぐるっと囲んで指を離すと、しびれて6秒動けなくなります。形は自由です。囲むには「赤い糸」が1本要ります（屋敷で拾える。練習では減りません）。',goal:'「糸」を押して、目の前の人形を指で囲む'},
+  {text:'屋敷のどこかにある「御札」を3枚集め、出口の「下り階段」へ。矢印はありません。右上の地図を見ながら、自分で探してください。化け物が近づくと、鐘と息づかいが聞こえ、上の「気配」が赤くなります。触れられたら終わりです。',goal:'画面を押して始める'}
+];
+const tutText=i=>TOUCH?TUT_TOUCH[i]:TUT[i];
 function updateTut(dt){
   const s=TUT[tut.step];tut.t+=dt;
   let done=false;
@@ -453,7 +485,7 @@ function updateTut(dt){
     AU.chime();tut.step++;tut.t=0;tut.click=false;
     if(tut.step>=TUT.length){tut=null;mem.tutDone=true;saveMem();msg('……何かが、目を覚ました',3.5);AU.sting();shake=.4;
       setTimeout(()=>msg('赤い足音の波が化け物。触れられたら終わり',5),2500);
-      setTimeout(()=>msg('危ない時は右ボタンで囲め。描いている間は止まる',5),5500);}
+      setTimeout(()=>msg(TOUCH?'危ない時は「糸」を押して指で囲め。描いている間は止まる':'危ない時は右ボタンで囲め。描いている間は止まる',5),5500);}
   }
 }
 
@@ -494,7 +526,7 @@ function msg(text,dur=3){if(!msgs)return;msgs.push({text,t:0,dur});if(msgs.lengt
 addEventListener('contextmenu',e=>e.preventDefault());
 // カーソルの位置へ歩く（近い＝静かに歩く／遠い＝走る）
 let mouseX=innerWidth/2,mouseY=innerHeight/2;
-addEventListener('mousemove',e=>{mouseX=e.clientX;mouseY=e.clientY;});
+addEventListener('mousemove',e=>{mouseX=e.clientX/UIS;mouseY=e.clientY/UIS;});
 // 操作：
 //  左クリック（短く）＝ 灯を強める（1.3秒遠くまで見える。ただし化け物に気づかれやすい）
 //  左ボタン長押し  ＝ その場で灯を隠して身を潜める（動かない）
@@ -526,7 +558,59 @@ function doFreeze(){
   freezeT=FREEZE_T;P.cool=FREEZE_CD;AU.freeze();flash=Math.max(flash,.12);
   if(tut)tut.froze=true;
 }
-const pauseGame=()=>{if(state==='play'){state='pause';leftDown=false;drawing=false;showOverlay('pause');}};
+// ===== スマホの指の操作 =====
+//  指でなぞる＝なぞった方向へ歩く（大きく動かすと走る）
+//  「灯」ボタンを押している間＝灯を小さく
+//  「糸」ボタン → 指で化け物を囲んで離す＝しびれる
+//  「II」ボタン＝一時停止
+let mvT=null,drT=null,drawArmed=false;
+const JOY_K=2.2;
+function setTouch(){if(TOUCH)return;TOUCH=true;resize();if(state==='title'||state==='pause')showOverlay(state);}
+const tpos=t=>({x:t.clientX/UIS,y:t.clientY/UIS});
+function touchCursor(){
+  const px=P.x-cam.x,py=P.y-cam.y;
+  if(drawing&&drT){mouseX=drT.x;mouseY=drT.y;return;}
+  if(mvT){const dx=mvT.x-mvT.sx,dy=mvT.y-mvT.sy;mouseX=px+dx*JOY_K;mouseY=py+dy*JOY_K;return;}
+  mouseX=px;mouseY=py;
+}
+function startDraw(){
+  if(P.ito<=0&&!tut){msg(guide()?'囲むには「赤い糸」が要る。屋敷で拾おう':'赤い糸がない',2);AU.fail();return false;}
+  if(P.sealCool>0){msg(`まだ描けない（あと${P.sealCool.toFixed(1)}秒）`,1.5);AU.fail();return false;}
+  drawing=true;drawT=0;penPts=[];pen={x:0,y:0};leftDown=false;AU.freeze();return true;
+}
+cv.addEventListener('touchstart',e=>{
+  e.preventDefault();setTouch();AU.init();if(state!=='play')return;
+  for(const t of e.changedTouches){const q=tpos(t);
+    if(tut&&tut.step===TUT.length-1){tut.click=true;continue;}
+    if(drawArmed&&!drawing&&!drT){drT={id:t.identifier,x:q.x,y:q.y};mouseX=q.x;mouseY=q.y;if(!startDraw())drT=null;drawArmed=false;continue;}
+    if(!mvT)mvT={id:t.identifier,sx:q.x,sy:q.y,x:q.x,y:q.y};
+  }
+},{passive:false});
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches){const q=tpos(t);
+    if(drT&&t.identifier===drT.id){drT.x=q.x;drT.y=q.y;}
+    if(mvT&&t.identifier===mvT.id){mvT.x=q.x;mvT.y=q.y;}}
+},{passive:false});
+function touchEnd(e){
+  for(const t of e.changedTouches){
+    if(drT&&t.identifier===drT.id){drT=null;if(drawing){drawing=false;castSeal();}}
+    if(mvT&&t.identifier===mvT.id)mvT=null;}
+}
+cv.addEventListener('touchend',touchEnd);cv.addEventListener('touchcancel',touchEnd);
+const bL=document.getElementById('b-light'),bI=document.getElementById('b-ito'),bPz=document.getElementById('b-pause');
+bL.addEventListener('touchstart',e=>{e.preventDefault();setTouch();AU.init();if(state!=='play')return;
+  if(tut&&tut.step===TUT.length-1){tut.click=true;return;}
+  if(!drawing){drawArmed=false;leftDown=true;leftDownT=0;}},{passive:false});
+const lightUp=e=>{e.preventDefault();leftDown=false;};
+bL.addEventListener('touchend',lightUp);bL.addEventListener('touchcancel',lightUp);
+bI.addEventListener('touchstart',e=>{e.preventDefault();setTouch();AU.init();if(state!=='play'||drawing)return;
+  if(tut&&tut.step===TUT.length-1){tut.click=true;return;}
+  if(drawArmed){drawArmed=false;return;}
+  if(P.ito<=0&&!tut){msg(guide()?'囲むには「赤い糸」が要る。屋敷で拾おう':'赤い糸がない',2);AU.fail();return;}
+  drawArmed=true;AU.tone(520,.12,.08,'sine');},{passive:false});
+bPz.addEventListener('touchstart',e=>{e.preventDefault();pauseGame();},{passive:false});
+const pauseGame=()=>{if(state==='play'){state='pause';leftDown=false;drawing=false;drawArmed=false;drT=null;mvT=null;showOverlay('pause');}};
 addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();if(e.repeat)return;
     if(state==='play')pauseGame();else if(state==='pause'){state='play';hideOverlay();}
@@ -559,21 +643,24 @@ function showOverlay(kind){
     b.innerHTML=`<h1>灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
     <div style="font-size:19px;color:#f0e2c0">目的：屋敷で<span class="k">御札を3枚</span>集めて、<span class="k">出口の階段</span>から地下へ降りる。</div>
     <div style="margin:6px 0 16px">化け物に触れられたら終わり。地下へ行くほど広く、暗く、化け物が増える。</div>
-    <div><span class="k">マウス</span>　カーソルの方へ歩く。遠くに置くほど速いが、うるさい</div>
+    ${TOUCH?`<div><span class="k">指をずらす</span>　その方向へ歩く。大きくずらすほど速いが、うるさい</div>
+    <div><span class="k">「灯」ボタン</span>　押している間、灯が小さくなる。その間は襲われず、化け物は離れていく（動けない・長くは続かない）</div>
+    <div><span class="k">「糸」ボタン→指で描く</span>　化け物を囲んで離すと6秒しびれる（赤い糸を1本使う）</div>
+    <div><span class="k">「II」ボタン</span>　一時停止</div>`:`<div><span class="k">マウス</span>　カーソルの方へ歩く。遠くに置くほど速いが、うるさい</div>
     <div><span class="k">左ボタン</span>　押している間、灯が小さくなる。その間は襲われず、化け物は離れていく（動けない・長くは続かない）</div>
     <div><span class="k">右ボタンで線を描く</span>　化け物を囲んで離すと6秒しびれる（赤い糸を1本使う）</div>
-    <div><span class="k">スペース</span>　一時停止</div>
+    <div><span class="k">スペース</span>　一時停止</div>`}
     <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
     <div class="small" style="font-size:13px;color:#8a7f6a">地下1階は練習の階です（説明が出るのはこの階だけ）。<br>化け物は、あなたが<span class="warn">どんな場所に隠れるか</span>を覚えます。同じ隠れ方は通じなくなります。</div>
-    <div class="go">― クリックで始める ―</div>
-    <div class="small">ヘッドホン推奨。スペースで一時停止。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}<br>${habitLines()}</div>
+    <div class="go">― ${TOUCH?'画面を押して':'クリックで'}始める ―</div>
+    <div class="small">ヘッドホン推奨。${TOUCH?'右上の「II」':'スペース'}で一時停止。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}<br>${habitLines()}</div>
     <button id="retut">操作の練習をもう一度</button> <button id="wipe">記録と化け物の記憶を消す</button>`;
     document.getElementById('retut').onclick=()=>{mem.tutDone=false;mem.depth=1;saveMem();document.getElementById('retut').textContent='次の夜は練習から始まります';};
     document.getElementById('wipe').onclick=()=>{try{localStorage.removeItem(MEMKEY);}catch(e){}mem=freshMem();showOverlay('title');};
   }else if(kind==='pause'){
     b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1><div class="small">${habitLines()}</div>
     <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
-    <div class="go">― クリックかスペースで戻る ―</div>
+    <div class="go">― ${TOUCH?'画面を押して戻る':'クリックかスペースで戻る'} ―</div>
     <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
     <div class="small" style="font-size:12px;color:#8a7f6a">今の階は最初からやり直しになります</div></div>`;
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
@@ -582,17 +669,17 @@ function showOverlay(kind){
     <div class="sub">地下${depth}階　／　御札 ${P.tal}/3　／　${Math.floor(tTotal)}秒</div>
     <div>地下${depth}階の入口からやり直し。屋敷はまた形を変える。</div>
     <div class="small">${habitLines()}</div>
-    <div class="go">― クリックでもう一度 ―</div></div>`;
+    <div class="go">― ${TOUCH?'画面を押して':'クリックで'}もう一度 ―</div></div>`;
   }else if(kind==='win'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px">地下${mem.depth}階へ</h1>
     <div class="sub">地下${depth}階を抜けた　／　${Math.floor(tTotal)}秒</div>
     <div>下へ行くほど屋敷は広く、化け物は増える。</div>
     <div class="small">${habitLines()}</div>
-    <div class="go">― クリックで降りる ―</div></div>`;
+    <div class="go">― ${TOUCH?'画面を押して':'クリックで'}降りる ―</div></div>`;
   }
-  document.getElementById('ov').classList.remove('hide');
+  document.getElementById('ov').classList.remove('hide');document.body.classList.remove('playing');
 }
-function hideOverlay(){document.getElementById('ov').classList.add('hide');}
+function hideOverlay(){document.getElementById('ov').classList.add('hide');document.body.classList.add('playing');}
 
 // ================= 判定 =================
 function castRay(ox,oy,ang,maxD){
@@ -655,7 +742,9 @@ function update(dt){
   const anyChase=mons.some(m=>m.state==='chase');
   const fear=(anyChase?1:0)+Math.max(0,1-nm.d/350);
   // カーソルは素直に動く（操作の邪魔になる遅れ・流れはやめた。正気の低下は見た目と音で表す）
+  if(TOUCH)touchCursor();
   const qx=mouseX,qy=mouseY;curX=qx;curY=qy;
+  bL.classList.toggle('on',leftDown);bI.classList.toggle('on',drawArmed||drawing);bI.classList.toggle('off',P.ito<=0&&!tut);
   if(leftDown)leftDownT+=dt;
   const wasCover=P.cover;
   if(P.hold<=0&&leftDown){leftDown=false;if(guide())msg('もう灯を絞っていられない',1.6);}
@@ -1120,7 +1209,7 @@ function drawHUD(t){
   fitCenter(obj,28,17,'rgba(245,225,175,.92)',F);
   // 練習の案内
   if(tut){
-    const s=TUT[tut.step],rL=HUD_L,rR=VW-24,bw=Math.max(260,Math.min(560,rR-rL)),bx=Math.max(rL,Math.min(VW/2-bw/2,rR-bw)),by=56;
+    const s=Object.assign({},TUT[tut.step],TOUCH?TUT_TOUCH[tut.step]:{}),rL=HUD_L,rR=VW-24,bw=TOUCH?Math.min(380,VW/2-80):Math.max(260,Math.min(560,rR-rL)),bx=TOUCH?16:Math.max(rL,Math.min(VW/2-bw/2,rR-bw)),by=TOUCH?104:56; // スマホは左側に出して、自分の姿を隠さない
     ctx.font=`16px ${F}`;const lines=wrapText(s.text,bw-48);
     const bh=96+lines.length*26+(wrapText('▶ '+s.goal,bw-48).length-1)*24;
     ctx.fillStyle='rgba(8,6,4,.82)';ctx.fillRect(bx,by,bw,bh);
@@ -1173,7 +1262,7 @@ function drawHUD(t){
     fitCenter(`しびれている　あと ${st.toFixed(1)} 秒`,86,22,st<2?'rgba(255,120,90,.95)':'rgba(255,215,140,.95)',F);
   }else if(!tut&&mons.some(m=>m.state==='chase')){
     fitCenter('見つかった ― 逃げろ',86,26,`rgba(230,70,55,${.7+.3*Math.sin(t*10)})`,F);
-    if(guide())fitCenter(P.hold>20?'左ボタンで灯を小さくすれば襲われない':P.ito>0?'右ボタンで囲め':'走って視界から外れろ',114,14,'rgba(230,200,180,.8)',F);
+    if(guide())fitCenter(P.hold>20?(TOUCH?'「灯」ボタンで灯を小さくすれば襲われない':'左ボタンで灯を小さくすれば襲われない'):P.ito>0?(TOUCH?'「糸」を押して指で囲め':'右ボタンで囲め'):'走って視界から外れろ',114,14,'rgba(230,200,180,.8)',F);
   }
   // 今いる場所の隠れ方が覚えられているか（隠れる前に分かるように）
   if(!tut){
@@ -1182,8 +1271,14 @@ function drawHUD(t){
   drawMap(t);
   // 操作のおさらい
   ctx.textAlign='left';ctx.font=`12px ${F}`;ctx.fillStyle='rgba(207,198,176,.45)';
-  const ctrl=['マウス　歩く（遠いほど速い）','左ボタン　灯を小さく（襲われない）','右ボタン　囲む（赤い糸を使う）','スペース　一時停止　　M　音'];
+  const ctrl=TOUCH?['指をずらす　歩く（大きいほど速い）','「灯」　灯を小さく（襲われない）','「糸」→指で描く　囲む（赤い糸を使う）']:['マウス　歩く（遠いほど速い）','左ボタン　灯を小さく（襲われない）','右ボタン　囲む（赤い糸を使う）','スペース　一時停止　　M　音'];
   if(guide())ctrl.forEach((l,i)=>ctx.fillText(l,28,VH-30-(ctrl.length-1-i)*17));
+  if(TOUCH){
+    if(drawArmed)fitCenter('指で化け物を囲んで、離す',114,18,`rgba(255,200,140,${.75+.25*Math.sin(t*6)})`,F);
+    if(mvT&&!drawing){ctx.strokeStyle='rgba(230,220,200,.22)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(mvT.sx,mvT.sy,46,0,7);ctx.stroke();
+      const dx=mvT.x-mvT.sx,dy=mvT.y-mvT.sy,dm=Math.hypot(dx,dy),k=dm>46?46/dm:1;ctx.fillStyle='rgba(230,220,200,.25)';ctx.beginPath();ctx.arc(mvT.sx+dx*k,mvT.sy+dy*k,16,0,7);ctx.fill();}
+    ctx.textAlign='left';ctx.font=`12px ${F}`;ctx.fillStyle='rgba(207,198,176,.45)';
+  }
   ctx.font=`12px ${F}`;const ctrlW=guide()?28+Math.max(...ctrl.map(l=>ctx.measureText(l).width)):0,ctrlTop=guide()?VH-30-(ctrl.length-1)*17-12:VH;
   ctx.font='14px "Yu Mincho","Hiragino Mincho ProN",serif';ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('御札',28,34);
   for(let i=0;i<3;i++){ctx.fillStyle=i<P.tal?'rgba(233,223,196,.95)':'rgba(255,255,255,.12)';ctx.fillRect(84+i*16,26,9,16);}
@@ -1193,8 +1288,8 @@ function drawHUD(t){
   ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(98,82,120,3);
   ctx.fillStyle=P.hold<30?'rgba(220,90,60,.9)':'rgba(150,170,210,.85)';ctx.fillRect(98,82,120*P.hold/100,3);
   ctx.textAlign='right';
-  ctx.fillStyle='rgba(207,198,176,.6)';ctx.fillText(depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,VW-28,30);
-  if(VOL.muted){ctx.fillStyle='rgba(230,90,70,.8)';ctx.fillText('音なし（M）',VW-28,52);}
+  ctx.fillStyle='rgba(207,198,176,.6)';ctx.fillText(depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,TOUCH?VW-70/UIS:VW-28,30);
+  if(VOL.muted){ctx.fillStyle='rgba(230,90,70,.8)';ctx.fillText(TOUCH?'音なし':'音なし（M）',TOUCH?VW-70/UIS:VW-28,52);}
   {const mb=mapBox();ctx.font=`18px ${F}`;
    const mw=Math.max(0,...msgs.map(m=>ctx.measureText(m.text).width));
    const freeL=ctrlW+20,freeR=mb.x-20,fits=VW/2-mw/2>=freeL&&VW/2+mw/2<=freeR;
