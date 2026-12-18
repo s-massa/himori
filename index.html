@@ -664,7 +664,7 @@ function showOverlay(kind){
   if(kind==='title'){
     b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
     ${first?howto+volRow:''}
-    <div class="go">― ${TOUCH?'画面を押して':'クリックで'}始める ―</div>
+    <div class="go">― 始める ―</div>
     <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
     <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
     document.getElementById('opt').onclick=()=>showOverlay('options');
