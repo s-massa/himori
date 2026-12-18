@@ -203,6 +203,7 @@ function generate(seed,depth){
   const itos=2+Math.floor(depth/3);
   for(let k=0;k<itos;k++){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:'ito',t:roomTile(rooms[o.i])});}
   // 深い階のアイテム：鈴(6階〜)・身代わり人形(11階〜)・線香(16階〜)・油(21階〜)
+  if(depth>=2){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:'juzu',t:roomTile(rooms[o.i])});} // 数珠：各階に1つ（化け物の数が分かる）
   {const pool=[];if(depth>=6)pool.push('bell');if(depth>=11)pool.push('doll');if(depth>=16)pool.push('incense');if(depth>=21)pool.push('oil');
    const nSp=depth>=26?3:depth>=16?2:depth>=6?1:0;
    for(let k=0;k<nSp&&pool.length;k++){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:pool[ri(0,pool.length-1)],t:roomTile(rooms[o.i])});}}
@@ -518,7 +519,7 @@ function newNight(){
   stone=null;freezeT=0;leftDownT=0;
   const lvSpd=depth===1?.75:1+(depth-1)*.04; // 地下1階だけ少しゆっくり
   mons=monTiles.map(t=>{const m=tc(t);return{x:m.x,y:m.y,state:'patrol',target:null,path:[],repath:0,stun:0,lastSeen:null,lostT:0,lookT:0,face:rand(7),sniffed:false,spdK:lvSpd*rand(.95,1.05)};});
-  bell=null;incenseT=0;oilT=0;
+  bell=null;incenseT=0;oilT=0;monKnown=false;
   items=itemDefs.map(d=>({...d,...tc(d.t),got:false,ph:Math.random()*6}));
   wasCorpse=mem.corpse;
   if(false&&mem.corpse){ // 亡骸は分かりにくいので出さない
@@ -549,7 +550,7 @@ addEventListener('mousemove',e=>{mouseX=e.clientX/UIS;mouseY=e.clientY/UIS;});
 //  左ボタン長押し  ＝ その場で灯を隠して身を潜める（動かない）
 //  右ボタンで線を描く ＝ 描いている間は化け物が止まる。囲んで離すと、しびれる（どんな形でもいい）
 //  スペース        ＝ 一時停止
-const HOLD_T=0,ITO_MAX=3,HOLD_DRAIN=20,HOLD_REGEN=9,FREEZE_T=2.5,FREEZE_CD=8,SEAL_MAX=4,SEAL_CD=0,SEAL_STUN=6;
+const HOLD_T=0,ITO_MAX=5,HOLD_DRAIN=20,HOLD_REGEN=9,FREEZE_T=2.5,FREEZE_CD=8,SEAL_MAX=4,SEAL_CD=0,SEAL_STUN=6;
 let leftDownT=0,freezeT=0,drawT=0;const FREEZE_MAX=FREEZE_T;
 let warnCD=0,lastZone=0,breathT=0,stone=null,dangerG=0,chaseG=false;
 cv.addEventListener('mousedown',e=>{
@@ -763,9 +764,9 @@ function moveCircle(o,dx,dy,r){
 // 拾った時：その場に「+」の文字、左上の対応する表示を光らせる
 let pickTexts=[],hud_hl={k:'',t:0};
 function pickFx(it,text,k){pickTexts.push({x:it.x,y:it.y,text,t:0});hud_hl={k,t:1.6};}
-const ITEM_INFO={talisman:['御札','全部集めると出口が開く'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる']};
+const ITEM_INFO={talisman:['御札','全部集めると出口が開く'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる'],juzu:['数珠','拾うと、この階の化け物の数が分かる']};
 const USE_ITEMS={bell:1,incense:1,oil:1},ITEM_KANJI={bell:'鈴',incense:'香',oil:'油'};
-let bell=null,incenseT=0,oilT=0,itemMsgCD=0;
+let bell=null,incenseT=0,oilT=0,itemMsgCD=0,monKnown=false;
 // 持っているアイテムを使う（パソコン：Eキーかホイールを押す／スマホ：灯の横のボタン）
 function useItem(){
   if(state!=='play'||!P.item)return;const k=P.item;P.item=null;
@@ -886,6 +887,7 @@ function update(dt){
     else if(it.type==='ito'){if(P.ito>=ITO_MAX){it.got=false;continue;}P.ito++;AU.chime();if(guide())msg(`赤い糸：囲める回数が ${P.ito} 回になった`,2.4);pickFx(it,'囲む +1','ito');}
     else if(USE_ITEMS[it.type]){if(P.item){it.got=false;if(itemMsgCD<=0){msg(`${ITEM_INFO[P.item][0]}を使ってから拾える（持てるのは1つ）`,2);itemMsgCD=3;}continue;}
       P.item=it.type;AU.chime();msg(`${ITEM_INFO[it.type][0]}：${ITEM_INFO[it.type][1]}（${TOUCH?'灯の横のボタン':'Eキーかホイールを押す'}で使う）`,3.5);pickFx(it,ITEM_INFO[it.type][0],'item');}
+    else if(it.type==='juzu'){monKnown=true;AU.chime();msg(`数珠が震えた。この階には、${mons.length}体いる`,3.5);pickFx(it,`化け物 ${mons.length}体`,'item');}
     else if(it.type==='doll'){if(P.doll>=1){it.got=false;continue;}P.doll=1;AU.chime();msg('身代わり人形：触れられても1回だけ助かる',3);pickFx(it,'身代わり人形','item');}
     else if(it.type==='stone'){if(P.stones>=5){it.got=false;continue;}P.stones=Math.min(5,P.stones+2);AU.clack();msg(`石を拾った（${P.stones}個）`,1.8);}
     else{P.life=Math.min(100,P.life+30);P.san=Math.min(100,P.san+20);AU.chime();msg('前の夜の、自分の亡骸だ。蝋燭が残っていた',3.5);mem.corpse=false;}
@@ -1087,6 +1089,7 @@ function drawSpItem(c,k,x,y,t){
   else if(k==='incense'){c.fillStyle='#5a7a4a';c.fillRect(-1.2,-10,2.4,18);c.fillStyle='#ff7a3a';c.beginPath();c.arc(0,-10,1.8,0,7);c.fill();
     c.shadowBlur=0;c.strokeStyle='rgba(220,220,220,.35)';c.lineWidth=1.2;c.beginPath();c.moveTo(0,-11);for(let i=1;i<6;i++)c.lineTo(Math.sin(t*2+i)*3,-11-i*4);c.stroke();
     c.fillStyle='#6b4a2a';c.fillRect(-6,7,12,4);}
+  else if(k==='juzu'){c.fillStyle='#6a3a2a';for(let i=0;i<12;i++){const a=i/12*Math.PI*2;c.beginPath();c.arc(Math.cos(a)*8,Math.sin(a)*7,2.2,0,7);c.fill();}c.fillStyle='#c8202a';c.fillRect(-1.5,7,3,7);}
   else if(k==='oil'){c.fillStyle='#8a5a2a';c.beginPath();c.ellipse(0,2,7,8,0,0,7);c.fill();c.fillStyle='#5a3a1a';c.fillRect(-3,-10,6,5);c.fillStyle='rgba(255,220,140,.6)';c.fillRect(-4,0,3,4);}
   c.restore();
 }
@@ -1160,7 +1163,7 @@ function render(dt){
       ctx.fillStyle='#6b4a2a';ctx.fillRect(-8,-9,16,3);ctx.fillRect(-8,6,16,3);ctx.fillStyle='#c8202a';ctx.fillRect(-6,-6,12,12);
       ctx.strokeStyle='#ff6a6a';ctx.lineWidth=1;for(let k=-4;k<=4;k+=2.5){ctx.beginPath();ctx.moveTo(-6,k);ctx.lineTo(6,k+1);ctx.stroke();}
       ctx.beginPath();ctx.moveTo(6,2);ctx.quadraticCurveTo(14,8,10,14);ctx.stroke();ctx.restore();}
-    else if(USE_ITEMS[it.type]||it.type==='doll')drawSpItem(ctx,it.type,p.x,p.y+Math.sin(t*2+it.ph)*2,t);
+    else if(USE_ITEMS[it.type]||it.type==='doll'||it.type==='juzu')drawSpItem(ctx,it.type,p.x,p.y+Math.sin(t*2+it.ph)*2,t);
     else if(it.type==='stone'){ctx.fillStyle='#8f877a';for(const[a,b,r]of[[-5,2,4],[4,-1,5],[1,5,3.5]]){ctx.beginPath();ctx.arc(p.x+a,p.y+b,r,0,7);ctx.fill();}ctx.fillStyle='rgba(255,255,255,.15)';ctx.beginPath();ctx.arc(p.x+3,p.y-3,2,0,7);ctx.fill();}
     else drawBlood(ctx,p.x,p.y,it.seed);
   }
@@ -1313,7 +1316,7 @@ function drawHUD(t){
   if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=TAL?'目的　出口の階段へ':'目的　御札を集める'):(P.tal>=TAL?'出口へ':''); // 数は御札のマークの右に出す
   if(isPT()){
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
-    ctx.shadowColor='#000';ctx.shadowBlur=6;const oy=(P.doll||bell||incenseT>0||oilT>0)?170:144;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,oy+i*20));ctx.shadowBlur=0;
+    ctx.shadowColor='#000';ctx.shadowBlur=6;const oy=(P.doll||monKnown||bell||incenseT>0||oilT>0)?170:144;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,oy+i*20));ctx.shadowBlur=0;
   }else fitCenter(obj,28,17,'rgba(245,225,175,.92)',F);
   // 練習の案内
   if(!tut)ptBotY=0;
@@ -1341,10 +1344,10 @@ function drawHUD(t){
   }
   // 灯の届く所にあるアイテムには、名前と効き目を出す
   for(const it of items){
-    const inf=ITEM_INFO[it.type];if(it.got||!inf||(!guide()&&!(USE_ITEMS[it.type]||it.type==='doll')))continue;
+    const inf=ITEM_INFO[it.type];if(it.got||!inf||(!guide()&&!(USE_ITEMS[it.type]||it.type==='doll'||it.type==='juzu')))continue;
     const d=dist(P,it);if(d>P.lightR*.95||d<14||!hasLOS(P.x,P.y,it.x,it.y))continue;
     const x=it.x-cam.x,y=it.y-cam.y-30,a=clamp((P.lightR*.95-d)/60,0,1);
-    const sub=it.type==='ito'&&P.ito>=ITO_MAX?'もう持てない（最大3）':inf[1];
+    const sub=it.type==='ito'&&P.ito>=ITO_MAX?`もう持てない（最大${ITO_MAX}）`:inf[1];
     ctx.textAlign='center';ctx.font=`bold ${fz(14)}px ${F}`;const w=Math.max(ctx.measureText(inf[0]).width,(ctx.font=`${fz(12)}px ${F}`,ctx.measureText(sub).width))+16;
     ctx.fillStyle=`rgba(8,6,4,${.7*a})`;ctx.fillRect(x-w/2,y-24,w,34);
     ctx.font=`bold ${fz(14)}px ${F}`;ctx.fillStyle=it.type==='ito'?`rgba(255,120,110,${a})`:`rgba(255,225,170,${a})`;ctx.fillText(inf[0],x,y-14);
@@ -1399,9 +1402,9 @@ function drawHUD(t){
   ctx.fillStyle=P.hold<30?'rgba(220,90,60,.9)':'rgba(150,170,210,.85)';ctx.fillRect(98,82+(TOUCH?26:0),(TOUCH?58:120)*P.hold/100,3);
   // 持ち物（深い階のアイテム）
   {const parts=[];if(P.item&&!TOUCH)parts.push(ITEM_INFO[P.item][0]+'（E）');if(P.doll)parts.push(TOUCH?'人形':'身代わり人形'); // スマホは持ち物をボタンに出す
-   const eff=[];if(bell)eff.push(`鈴 ${Math.ceil(bell.t)}`);if(incenseT>0)eff.push(`線香 ${Math.ceil(incenseT)}`);if(oilT>0)eff.push(`油 ${Math.ceil(oilT)}`);
+   const eff=[];if(monKnown)eff.push(`化け物 ${mons.length}体`);if(bell)eff.push(`鈴 ${Math.ceil(bell.t)}`);if(incenseT>0)eff.push(`線香 ${Math.ceil(incenseT)}`);if(oilT>0)eff.push(`油 ${Math.ceil(oilT)}`);
    if(parts.length||eff.length){const yy=TOUCH?138:112;ctx.textAlign='left';ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('持ち物',28,yy);
-     ctx.fillStyle='rgba(170,240,205,.95)';ctx.fillText((parts.join('・')||'なし')+(eff.length?'　'+eff.join(' '):''),98,yy);}
+     ctx.fillStyle='rgba(170,240,205,.95)';ctx.fillText([parts.join('・'),eff.join('　')].filter(x=>x).join('　'),98,yy);}
    if(TOUCH){const show=state==='play'&&!!P.item;bI.style.display=show?'flex':'none';if(show&&bI.textContent!==ITEM_KANJI[P.item])bI.textContent=ITEM_KANJI[P.item];}}
   ctx.textAlign='right';
   if(TOUCH)ctx.font=`bold ${fz(17)}px ${F}`;
