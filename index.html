@@ -664,8 +664,9 @@ function showOverlay(kind){
     b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1><div class="small">${habitLines()}</div>
     <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
     <div class="go">― ${TOUCH?'画面を押して戻る':'クリックかスペースで戻る'} ―</div>
-    <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
+    <button id="mute" style="margin-top:18px">${VOL.muted?'音を出す':'音を消す'}</button> <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
     <div class="small" style="font-size:12px;color:#8a7f6a">今の階は最初からやり直しになります</div></div>`;
+    document.getElementById('mute').onclick=e=>{AU.init();VOL.muted=!VOL.muted;saveVol();AU.setVolume();e.target.textContent=VOL.muted?'音を出す':'音を消す';const v=document.getElementById('volv');if(v)v.textContent=VOL.muted?'消音中':Math.round(VOL.v*100);};
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
