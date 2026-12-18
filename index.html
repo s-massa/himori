@@ -189,19 +189,20 @@ function generate(seed,depth){
   // 御札：互いに離れた部屋
   itemDefs=[];
   const picked=[startTile,exitTile];
-  for(let k=0;k<3;k++){
+  TAL=talCount(depth);
+  for(let k=0;k<TAL;k++){
     let best=null;
     for(const x of reachRooms){if(used.has(x.i))continue;const c=tc(roomTile(rooms[x.i]));const md=Math.min(...picked.map(p=>dist(tc(p),c)));if(!best||md>best.md)best={i:x.i,md};}
     if(!best)break;used.add(best.i);const t=roomTile(rooms[best.i]);picked.push(t);itemDefs.push({type:'talisman',t});
   }
-  while(itemDefs.filter(d=>d.type==='talisman').length<3){itemDefs.push({type:'talisman',t:floorTiles[ri(0,floorTiles.length-1)]});}
+  while(itemDefs.filter(d=>d.type==='talisman').length<TAL){itemDefs.push({type:'talisman',t:floorTiles[ri(0,floorTiles.length-1)]});}
   const candles=0; // 蝋燭はなし（アイテムは御札と赤い糸の2つだけ）
   for(let k=0;k<candles;k++){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:'candle',t:roomTile(rooms[o.i])});}
   // 赤い糸（囲むのに使う）
   const itos=2+Math.floor(depth/3);
   for(let k=0;k<itos;k++){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:'ito',t:roomTile(rooms[o.i])});}
   // 化け物：入口から遠い部屋
-  const nMon=depth>=6?3:depth>=3?2:1;
+  const nMon=depth<3?1:depth<6?2:Math.min(8,2+Math.floor((depth-1)/5)); // 6階から5階ごとに1体増える（最大8体）
   monTiles=[];
   const farRooms=reachRooms.slice(0,Math.max(nMon+1,Math.ceil(reachRooms.length/2)));
   for(let k=0;k<nMon;k++){
@@ -446,7 +447,7 @@ function drawMap(t){
   ctx.drawImage(mapCv,mx,my,mw,mh);
   const k=MS*sc/T,dot=(p,col,r)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(mx+p.x*k,my+p.y*k,r*(TOUCH?1.5:1),0,7);ctx.fill();};
   for(const it of items){if(it.got||!explored[tileOf(it.x,it.y)])continue;dot(it,it.type==='talisman'?'#ffd36a':it.type==='candle'?'#ff9a4a':it.type==='ito'?'#e88aa0':'#a33',it.type==='ito'?2:2.6);}
-  const e=tc(exitTile);if(explored[exitTile]){ctx.fillStyle=P.tal>=3?'#9cc4ff':'#5b6f8f';ctx.fillRect(mx+e.x*k-3.5,my+e.y*k-3.5,7,7);}
+  const e=tc(exitTile);if(explored[exitTile]){ctx.fillStyle=P.tal>=TAL?'#9cc4ff':'#5b6f8f';ctx.fillRect(mx+e.x*k-3.5,my+e.y*k-3.5,7,7);}
   // 化け物：近づいた時（気配が「近い」以上）・見えている時・追われている時は、壁の向こうでも地図に出す
   for(const M of mons){
     const d=dist(P,M),near=d<MAP_NEAR||M.state==='chase'||(d<P.lightR&&hasLOS(P.x,P.y,M.x,M.y));if(!near)continue;
@@ -526,7 +527,6 @@ function newNight(){
   msg(depth===1?'地下1階　―　練習の階':`地下${depth}階　―　第${mem.nights+1}夜`,4);
   const th=topHabit();
   if(th.v>=3)setTimeout(()=>msg(`……それは、あなたが「${TYPE_JA[th.k]}」に隠れる癖を知っている`,5),1800);
-  if(mons.length>1)setTimeout(()=>msg(`この階には、${mons.length}体いる`,4),3800);
 }
 
 const guide=()=>depth===1; // 説明を出すのは練習の階（地下1階）だけ
@@ -634,12 +634,19 @@ document.addEventListener('input',e=>{
 });
 document.getElementById('ov').addEventListener('click',e=>{
   if(e.target.tagName==='BUTTON'||e.target.tagName==='INPUT')return;
-  if(ovKind==='options'||ovKind==='howto')return; // 設定の画面では、ボタン以外を押しても始まらない
+  if(ovKind==='options'||ovKind==='howto'||ovKind==='trial')return; // 設定の画面では、ボタン以外を押しても始まらない
   AU.init();
+  if((state==='title'||state==='win')&&locked(mem.depth)){showOverlay('trial');return;} // 製品版にした時だけ効く
   if(state==='title'||state==='dead'||state==='win'){newNight();}
   state='play';hideOverlay();
 });
 
+// 御札の枚数：1〜5階は3枚、そこから5階ごとに1枚増える（最大8枚）
+let TAL=3;
+function talCount(d){return Math.min(8,3+Math.floor((d-1)/5));}
+// 無料で遊べるのは5階まで（今は本人だけなので全部開けている。売る時に FREE_ALL を false にする）
+const FREE_UPTO=5;let FREE_ALL=true;
+function locked(d){return !FREE_ALL&&!mem.paid&&d>FREE_UPTO;}
 function habitLines(){
   const arr=TYPES.map(k=>({k,v:mem.habits[k]})).filter(x=>x.v>=1).sort((a,b)=>b.v-a.v).slice(0,3);
   if(!arr.length)return'それはまだ、あなたを知らない。';
@@ -652,7 +659,7 @@ function showOverlay(kind){
   ovKind=kind;
   setTimeout(bindMute,0);
   const volRow=`<div style="margin-top:10px;font-size:14px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>`;
-  const howto=`<div style="font-size:19px;color:#f0e2c0">目的：屋敷で<span class="k">御札を3枚</span>集めて、<span class="k">出口の階段</span>から地下へ降りる。</div>
+  const howto=`<div style="font-size:19px;color:#f0e2c0">目的：屋敷で<span class="k">御札を全部</span>集めて、<span class="k">出口の階段</span>から地下へ降りる。</div>
     <div style="margin:6px 0 16px">化け物に触れられたら終わり。地下へ行くほど広く、暗く、化け物が増える。</div>
     ${TOUCH?`<div><span class="k">画面の左半分</span>　指を置いてずらすと、その方向へ歩く。大きくずらすほど速いが、うるさい</div>
     <div><span class="k">「灯」ボタン</span>　押している間、灯が小さくなる。その間は襲われず、化け物は離れていく（動けない・長くは続かない）</div>
@@ -679,7 +686,7 @@ function showOverlay(kind){
     <button id="mute">${VOL.muted?'音を出す':'音を消す'}</button>
     <button id="wipe">記録と化け物の記憶を消す</button>
     <button id="o-back" class="back">戻る</button></div>
-    <div class="small">${habitLines()}</div></div>`;
+    </div>`;
     document.getElementById('o-howto').onclick=()=>showOverlay('howto');
     document.getElementById('o-tut').onclick=e=>{mem.tutDone=false;mem.depth=1;saveMem();e.target.textContent='次は練習から始まります（地下1階）';};
     document.getElementById('wipe').onclick=e=>{if(e.target.dataset.ok){try{localStorage.removeItem(MEMKEY);}catch(_){}mem=freshMem();showOverlay('options');}else{e.target.dataset.ok=1;e.target.textContent='本当に消す？（もう一度押す）';}};
@@ -688,7 +695,7 @@ function showOverlay(kind){
     b.innerHTML=`<h1 style="font-size:30px;letter-spacing:.3em">遊び方</h1>${howto}<div class="center"><button id="o-back" class="back">戻る</button></div>`;
     document.getElementById('o-back').onclick=()=>showOverlay('options');
   }else if(kind==='pause'){
-    b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1><div class="small">${habitLines()}</div>
+    b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1>
     <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
     <div class="go">― ${TOUCH?'画面を押して戻る':'クリックかスペースで戻る'} ―</div>
     <button id="mute" style="margin-top:18px">${VOL.muted?'音を出す':'音を消す'}</button> <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
@@ -696,15 +703,21 @@ function showOverlay(kind){
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
-    <div class="sub">地下${depth}階　／　御札 ${P.tal}/3　／　${Math.floor(tTotal)}秒</div>
+    <div class="sub">地下${depth}階　／　御札 ${P.tal}/${TAL}　／　${Math.floor(tTotal)}秒</div>
     <div>地下${depth}階の入口からやり直し。屋敷はまた形を変える。</div>
-    <div class="small">${habitLines()}</div>
+    
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}もう一度 ―</div></div>`;
+  }else if(kind==='trial'){
+    b.innerHTML=`<div class="center"><h1 style="font-size:36px">無料はここまで</h1>
+    <div class="sub">地下${FREE_UPTO}階を抜けた</div>
+    <div>この先（地下${FREE_UPTO+1}階から）は製品版で遊べます。</div>
+    <button id="totitle" class="big" style="margin-top:18px">タイトルに戻る</button></div>`;
+    document.getElementById('totitle').onclick=()=>{state='title';showOverlay('title');};
   }else if(kind==='win'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px">地下${mem.depth}階へ</h1>
     <div class="sub">地下${depth}階を抜けた　／　${Math.floor(tTotal)}秒</div>
-    <div>下へ行くほど屋敷は広く、化け物は増える。</div>
-    <div class="small">${habitLines()}</div>
+    <div>下へ行くほど屋敷は広く、化け物と御札は増える。</div>
+    
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}降りる ―</div></div>`;
   }
   document.getElementById('ov').classList.remove('hide');document.body.classList.remove('playing');
@@ -740,7 +753,7 @@ function moveCircle(o,dx,dy,r){
 // 拾った時：その場に「+」の文字、左上の対応する表示を光らせる
 let pickTexts=[],hud_hl={k:'',t:0};
 function pickFx(it,text,k){pickTexts.push({x:it.x,y:it.y,text,t:0});hud_hl={k,t:1.6};}
-const ITEM_INFO={talisman:['御札','3枚集めると出口が開く'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える']};
+const ITEM_INFO={talisman:['御札','全部集めると出口が開く'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える']};
 // ================= 囲む =================
 // 右ボタンで描いた線（どんな形でもいい）で化け物を囲めば、しびれる。線の端と端は自動でつなぐ。
 function inPoly(x,y,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
@@ -840,13 +853,13 @@ function update(dt){
   for(const it of items){
     if(it.got||dist(P,it)>30)continue;
     it.got=true;
-    if(it.type==='talisman'){P.tal++;AU.chime();msg(P.tal>=3?'出口が開いた':guide()?`御札 ${P.tal} / 3　（3枚で出口が開く）`:`御札 ${P.tal} / 3`,2.5);pickFx(it,'御札 +1','tal');}
+    if(it.type==='talisman'){P.tal++;AU.chime();msg(P.tal>=TAL?'出口が開いた':guide()?`御札 ${P.tal} / ${TAL}　（${TAL}枚で出口が開く）`:`御札 ${P.tal} / ${TAL}`,2.5);pickFx(it,'御札 +1','tal');}
     else if(it.type==='candle'){P.life=Math.min(100,P.life+45);AU.chime();msg('蝋燭：灯が戻った',2.2);pickFx(it,'灯 +45','life');}
     else if(it.type==='ito'){if(P.ito>=ITO_MAX){it.got=false;continue;}P.ito++;AU.chime();if(guide())msg(`赤い糸：囲める回数が ${P.ito} 回になった`,2.4);pickFx(it,'囲む +1','ito');}
     else if(it.type==='stone'){if(P.stones>=5){it.got=false;continue;}P.stones=Math.min(5,P.stones+2);AU.clack();msg(`石を拾った（${P.stones}個）`,1.8);}
     else{P.life=Math.min(100,P.life+30);P.san=Math.min(100,P.san+20);AU.chime();msg('前の夜の、自分の亡骸だ。蝋燭が残っていた',3.5);mem.corpse=false;}
   }
-  if(P.tal>=3&&dist(P,tc(exitTile))<38)return winNight();
+  if(P.tal>=TAL&&dist(P,tc(exitTile))<38)return winNight();
 
   P.cool=Math.max(0,P.cool-dt);P.sealCool=Math.max(0,P.sealCool-dt);
 
@@ -983,7 +996,7 @@ function winNight(){
   state='win';endNightHabits();
   mem.nights++;mem.depth=depth+1;mem.best=Math.max(mem.best,mem.depth);saveMem();AU.bell();
   document.exitPointerLock&&document.exitPointerLock();
-  setTimeout(()=>showOverlay('win'),600);
+  setTimeout(()=>showOverlay(locked(mem.depth)?'trial':'win'),600);
 }
 
 // ================= 描画 =================
@@ -1081,7 +1094,7 @@ function render(dt){
 
   ctx.fillStyle='#000';ctx.fillRect(0,0,VW,VH);
   ctx.drawImage(world,ox,oy);
-  const ep=S(tc(exitTile));drawExit(ctx,ep.x,ep.y,t,P.tal>=3);
+  const ep=S(tc(exitTile));drawExit(ctx,ep.x,ep.y,t,P.tal>=TAL);
   for(const it of items){
     if(it.got)continue;const p=S(it);
     if(it.type==='talisman')drawTalisman(ctx,p.x,p.y,t,it.ph);
@@ -1122,7 +1135,7 @@ function render(dt){
   lctx.fillStyle=g;lctx.beginPath();lctx.moveTo(poly[0],poly[1]);for(let i=2;i<poly.length;i+=2)lctx.lineTo(poly[i],poly[i+1]);lctx.closePath();lctx.fill();
   const glow=(p,rad,a)=>{const gg=lctx.createRadialGradient(p.x,p.y,0,p.x,p.y,rad);gg.addColorStop(0,`rgba(0,0,0,${a})`);gg.addColorStop(1,'rgba(0,0,0,0)');lctx.fillStyle=gg;lctx.fillRect(p.x-rad,p.y-rad,rad*2,rad*2);};
   for(const it of items){if(it.got||it.type!=='talisman')continue;glow(S(it),22,.35);}
-  if(P.tal>=3)glow(ep,40,.4);
+  if(P.tal>=TAL)glow(ep,40,.4);
   ctx.drawImage(lightCv,0,0);
 
   for(const M of mons){
@@ -1210,7 +1223,7 @@ let gp={t:-1,path:null,tgt:null};
 function guidePath(t){
   if(t-gp.t<.25&&gp.path)return gp;
   gp.t=t;const st=tileOf(P.x,P.y);let best=null;
-  const goals=P.tal>=3||!items.some(it=>it.type==='talisman'&&!it.got)?[tc(exitTile)]:items.filter(it=>it.type==='talisman'&&!it.got);
+  const goals=P.tal>=TAL||!items.some(it=>it.type==='talisman'&&!it.got)?[tc(exitTile)]:items.filter(it=>it.type==='talisman'&&!it.got);
   for(const g of goals){const path=bfs(st,tileOf(g.x,g.y));if(path&&(!best||path.length<best.path.length))best={path,tgt:g};}
   gp.path=best?best.path:null;gp.tgt=best?best.tgt:null;return gp;
 }
@@ -1237,8 +1250,8 @@ function drawHUD(t){
   if(guide())ctx.fillText(P.cover?'灯を小さくしている（襲われない）':run?'走る':'静かに歩く',curX+18,curY+1);ctx.globalAlpha=1;
   // 投げている石
   // 目的
-  let obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=3?'出口へ':`御札　${P.tal} / 3`):P.tal>=3?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / 3`;
-  if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=3?'目的　出口の階段へ':'目的　御札を集める'):(P.tal>=3?'出口へ':''); // 数は御札のマークの右に出す
+  let obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=TAL?'出口へ':`御札　${P.tal} / ${TAL}`):P.tal>=TAL?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / ${TAL}`;
+  if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=TAL?'目的　出口の階段へ':'目的　御札を集める'):(P.tal>=TAL?'出口へ':''); // 数は御札のマークの右に出す
   if(isPT()){
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
     ctx.shadowColor='#000';ctx.shadowBlur=6;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,144+i*20));ctx.shadowBlur=0;
@@ -1318,8 +1331,8 @@ function drawHUD(t){
   }
   ctx.font=`${fz(12)}px ${F}`;const ctrlW=guide()?28+Math.max(...ctrl.map(l=>ctx.measureText(l).width)):0,ctrlTop=guide()?VH-30-(ctrl.length-1)*17-12:VH;
   ctx.font=`${fz(14)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('御札',28,34);
-  for(let i=0;i<3;i++){ctx.fillStyle=i<P.tal?'rgba(233,223,196,.95)':'rgba(255,255,255,.12)';ctx.fillRect(84+i*16,26,9,16);}
-  if(TOUCH){ctx.fillStyle='rgba(233,223,196,.9)';ctx.fillText(`${P.tal}/3`,140,34);} // 御札の数はマークの右
+  for(let i=0;i<TAL;i++){ctx.fillStyle=i<P.tal?'rgba(233,223,196,.95)':'rgba(255,255,255,.12)';ctx.fillRect(84+i*16,26,9,16);}
+  if(TOUCH){ctx.fillStyle='rgba(233,223,196,.9)';ctx.fillText(`${P.tal}/${TAL}`,84+TAL*16+8,34);} // 御札の数はマークの右
   ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('赤い糸',28,60);
   for(let i=0;i<ITO_MAX;i++){ctx.fillStyle=i<P.ito?'rgba(220,40,45,.95)':'rgba(255,255,255,.1)';ctx.fillRect(84+i*16,53,10,14);}
   ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('灯を絞る',28,86+(TOUCH?26:0));
@@ -1327,13 +1340,14 @@ function drawHUD(t){
   ctx.fillStyle=P.hold<30?'rgba(220,90,60,.9)':'rgba(150,170,210,.85)';ctx.fillRect(98,82+(TOUCH?26:0),(TOUCH?58:120)*P.hold/100,3);
   ctx.textAlign='right';
   if(TOUCH)ctx.font=`bold ${fz(17)}px ${F}`;
-  ctx.fillStyle=TOUCH?'rgba(232,222,200,.9)':'rgba(207,198,176,.6)';ctx.fillText(isPT()?`地下${depth}階`:depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,TOUCH?VW-82/UIS:VW-28,30);
+  ctx.fillStyle=TOUCH?'rgba(232,222,200,.9)':'rgba(207,198,176,.6)';if(isPT()&&explored)ctx.fillText(`地下${depth}階`,VW-14,76/UIS+H*MS*mapSc()+30); // 縦：地図のすぐ下（上の段は御札の数に使う）
+  else ctx.fillText(isPT()?`地下${depth}階`:depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,TOUCH?VW-82/UIS:VW-28,30);
   if(VOL.muted){ctx.fillStyle='rgba(230,90,70,.8)';ctx.fillText(TOUCH?'音なし':'音なし（M）',TOUCH?VW-82/UIS:VW-28,52);}
   {const mb=mapBox();ctx.font=`${fz(18)}px ${F}`;
    const mw=Math.max(0,...msgs.map(m=>ctx.measureText(m.text).width));
    const freeL=ctrlW+20,freeR=mb.x-20,fits=VW/2-mw/2>=freeL&&VW/2+mw/2<=freeR;
    let y=fits?VH-36:Math.min(ctrlTop,mb.y)-22;
-   if(TOUCH){y=isPT()?210:98;ctx.shadowColor='#000';ctx.shadowBlur=8;for(let i=msgs.length-1;i>=Math.max(0,msgs.length-(isPT()?1:2));i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F);y+=(fz(18)+6)*n+4;}ctx.shadowBlur=0;}
+   if(TOUCH){y=isPT()?236:98;ctx.shadowColor='#000';ctx.shadowBlur=8;for(let i=msgs.length-1;i>=Math.max(0,msgs.length-(isPT()?1:2));i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F);y+=(fz(18)+6)*n+4;}ctx.shadowBlur=0;}
    else for(let i=msgs.length-1;i>=0;i--){const m=msgs[i],a=Math.min(1,m.t*3,(m.dur-m.t)*1.5);
      const n=fitCenter(m.text,y,18,`rgba(232,220,192,${a})`,F,true);y-=26*n+4;}}
   ctx.textAlign='left';
