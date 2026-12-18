@@ -662,11 +662,11 @@ function showOverlay(kind){
     <div class="small" style="font-size:13px;color:#8a7f6a">地下1階は練習の階です。<br>化け物は、あなたが<span class="warn">どんな場所に隠れるか</span>を覚えます。同じ隠れ方は通じなくなります。</div>`;
   const first=!mem.tutDone&&mem.nights===0; // 説明はいちばん最初だけ。あとは「設定」から見られる
   if(kind==='title'){
-    b.innerHTML=`<h1>灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
+    b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
     ${first?howto+volRow:''}
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}始める ―</div>
     <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
-    <button id="opt" class="big">設定</button>`;
+    <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
     document.getElementById('opt').onclick=()=>showOverlay('options');
   }else if(kind==='options'){
     b.innerHTML=`<div class="center"><h1 style="font-size:34px;letter-spacing:.3em">設定</h1>
