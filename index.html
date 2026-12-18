@@ -55,7 +55,7 @@ const isPT=()=>TOUCH&&VH>VW; // スマホ縦向き
 // 縦向きの画面割り：上の帯（表示と地図）／真ん中（屋敷）／下（練習の箱・灯ボタン）
 const PT_TOP=262;let ptBotY=0;
 const ptBottom=()=>ptBotY||VH-130/UIS;
-const camOffY=()=>isPT()?(PT_TOP+(ptBottom()-PT_TOP)/2):VH/2; // 自分を真ん中の空いた所に置く
+const camOffY=()=>VH/2; // 上下に分けると見にくい（本人）ので、自分は画面の真ん中
 const fz=n=>Math.round(n*(TOUCH?1.08:1)); // スマホは文字をさらに大きく
 const T=64;
 const rand=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
@@ -1212,9 +1212,8 @@ function drawHUD(t){
   // 目的
   const obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=3?'出口へ':`御札　${P.tal} / 3`):P.tal>=3?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / 3`;
   if(isPT()){ // 上の帯：暗くして、屋敷と文字が重ならないようにする
-    ctx.fillStyle='rgba(0,0,0,.82)';ctx.fillRect(0,0,VW,PT_TOP);ctx.fillStyle='rgba(233,180,104,.25)';ctx.fillRect(0,PT_TOP,VW,1);
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
-    wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,116+i*20));
+    ctx.shadowColor='#000';ctx.shadowBlur=6;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,116+i*20));ctx.shadowBlur=0;
   }else fitCenter(obj,28,17,'rgba(245,225,175,.92)',F);
   // 練習の案内
   if(!tut)ptBotY=0;
