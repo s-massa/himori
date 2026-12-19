@@ -14,6 +14,15 @@ body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:tr
 body.touch.playing #tc{display:block}
 body.touch #ov{align-items:flex-start}
 body.touch #ov .box{margin:auto}
+.box{word-break:auto-phrase;line-break:strict;text-wrap:pretty}
+.box h1,.box .sub,.box .tag,.box .go,.story p{text-wrap:balance}
+.howto,.howto *{word-break:normal;text-wrap:wrap}
+body.touch .story p{font-size:16px}
+.story p{opacity:0;animation:fadeIn 1.2s forwards;font-size:17px;line-height:1.9;margin:10px 0;color:#e8dcc0}
+.story .go{opacity:0;animation:fadeIn 1s forwards}
+.clue{color:#e9b468;letter-spacing:.2em;font-size:14px;margin-top:14px}
+.tag{color:#a8957a;font-size:15px;letter-spacing:.15em;margin-top:6px}
+@keyframes fadeIn{to{opacity:1}}
 .volrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;font-size:14px}
 .volrow input{width:150px}.volrow #volv{min-width:2em;text-align:right}
 button.spk{display:inline-flex;align-items:center;justify-content:center;width:44px;height:40px;padding:0!important;color:#e8dcc0}
@@ -442,7 +451,7 @@ let P,mons=[],items,cam,msgs,ripples,seals,phantoms,ghost;
 let accX=0,accY=0,leftDown=false,drawing=false,pen=null,penPts=[];
 let inputQ=[],heartT=0,stepAcc=0,tTotal=0,shake=0,flash=0,redFlash=0,whisperT=5,creakT=8,stingCD=0;
 let deathReason='',learnMsgT=0,nightSeed=1,depth=1,wasCorpse=false;
-let curX=0,curY=0,tut=null;
+let curX=0,curY=0,tut=null,tutFade=1;
 // 地図（照らした場所だけ描かれる）
 let explored=null,mapDirty=true;const MS=4;const mapCv=document.createElement('canvas');
 function rebuildMap(){
@@ -662,10 +671,25 @@ document.getElementById('ov').addEventListener('click',e=>{
   if(ovKind==='options'||ovKind==='howto'||ovKind==='trial')return; // 設定の画面では、ボタン以外を押しても始まらない
   AU.init();
   if((state==='title'||state==='win')&&locked(mem.depth)){showOverlay('trial');return;} // 製品版にした時だけ効く
+  if(state==='title'&&!mem.introSeen&&ovKind!=='intro'){showOverlay('intro');return;} // いちばん最初だけ、物語を見せる
+  if(ovKind==='intro'){mem.introSeen=true;saveMem();}
   if(state==='title'||state==='dead'||state==='win'){newNight();}
   state='play';hideOverlay();
 });
 
+// ===== 物語：妹を助けに行く =====
+const STORY_INTRO=['あの夜、妹が地下へ連れていかれた。','この屋敷は、生きている。<br>妹を隠すため、<br>入るたびに部屋を組み替える。','階段には、封印の御札。<br>剥がせば、道は開く。<br>閉じ込められたものも、目を覚ます。','それでも、行く。<br>灯を持って。'];
+const STORY={ // その階を抜けた時に見つかる手がかり
+  5:['赤い髪紐','妹の赤い髪紐が落ちていた。<br>まだ、かすかに温かい。'],
+  10:['壁の字','壁に「たすけて」とあった。<br>妹の字だ。'],
+  15:['わらべ歌','下の方で、妹が歌っている。<br>声は、前より近い。'],
+  20:['着物の切れ端','妹の着物の切れ端が落ちていた。<br>化け物の足跡のそばに。'],
+  25:['「来ないで」','「来ないで」と、妹の声。<br>どうして。'],
+};
+const STORY_END=['最後の封印の向こうに、妹がいた。','眠るように座っていた。<br>手を取ると、温かかった。','妹は、さらに下を見て言った。<br>「まだ、みんないるの」'];
+const STORY_AFTER=['下から、知らない子どもの声がする。','妹が、暗がりの奥を指さした。','「みんな」は、まだ下にいる。','御札の裏に、名前がいくつもあった。'];
+const WHISPER=['下から、妹の声がした気がする。','妹は、もっと下にいる。','灯を高く掲げる。まだ、行ける。','封印の向こうで、何かが息をしている。'];
+function storyFor(d){if(d===30)return['妹',null];if(STORY[d])return STORY[d];if(d>30&&d%5===0)return['',STORY_AFTER[((d-35)/5)%STORY_AFTER.length]];return null;}
 // 御札の枚数：1〜5階は3枚、そこから5階ごとに1枚増える（最大8枚）
 let TAL=3;
 function talCount(d){return Math.min(8,3+Math.floor((d-1)/5));}
@@ -691,6 +715,7 @@ function showOverlay(kind){
     <div class="hh">目的</div>
     <p>下り階段は封印されている。屋敷に貼られた<span class="k">封印の御札を全部剥がす</span>と封印が解け、<span class="k">階段</span>から下の階へ降りられる。</p>
     <p>化け物に触れられたら終わり。封印を解くたびに、閉じ込められていたものが増えていく。</p>
+    <p>屋敷は生きていて、妹を隠すために、入るたびに部屋を組み替える。</p>
     <div class="hh">操作</div>
     <dl>${TOUCH?`
       <dt>画面の左半分</dt><dd>指を置いてずらすと歩く。大きくずらすと走る（足音で気づかれやすい）</dd>
@@ -713,7 +738,7 @@ function showOverlay(kind){
   </div>`;
   const first=!mem.tutDone&&mem.nights===0; // 説明はいちばん最初だけ。あとは「設定」から見られる
   if(kind==='title'){
-    b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
+    b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり</div><div class="tag">妹は、この屋敷の底にいる。</div>
     ${first?howto+volRow:''}
     <div class="go">― 始める ―</div>
     <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
@@ -745,7 +770,7 @@ function showOverlay(kind){
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
     <div class="sub">地下${depth}階　／　封印 ${P.tal}/${TAL}　／　${Math.floor(tTotal)}秒</div>
-    <div>地下${depth}階の入口からやり直し。屋敷はまた形を変える。</div>
+    <div>地下${depth}階の入口からやり直し。</div><div>屋敷は、妹を隠そうと、また部屋を組み替えた。</div>
     
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}もう一度 ―</div></div>`;
   }else if(kind==='trial'){
@@ -754,12 +779,18 @@ function showOverlay(kind){
     <div>この先（地下${FREE_UPTO+1}階から）は製品版で遊べます。</div>
     <button id="totitle" class="big" style="margin-top:18px">タイトルに戻る</button></div>`;
     document.getElementById('totitle').onclick=()=>{state='title';showOverlay('title');};
+  }else if(kind==='intro'){
+    b.innerHTML=`<div class="center story">${STORY_INTRO.map((l,i)=>`<p style="animation-delay:${i*1.2}s">${l}</p>`).join('')}
+    <div class="go" style="animation-delay:${STORY_INTRO.length*1.2}s">― ${TOUCH?'画面を押して':'クリックで'}屋敷へ入る ―</div></div>`;
   }else if(kind==='win'){
-    b.innerHTML=`<div class="center"><h1 style="font-size:44px">地下${mem.depth}階へ</h1>
+    const st=storyFor(depth),end=depth===30;
+    const body=end?STORY_END.map((l,i)=>`<p style="animation-delay:${i*1.4}s">${l}</p>`).join('')
+      :st?`${st[0]?`<div class="clue">手がかり：${st[0]}</div>`:''}<p>${st[1]}</p>`
+      :`<div>${WHISPER[depth%WHISPER.length]}</div>`;
+    b.innerHTML=`<div class="center${end||st?' story':''}"><h1 style="font-size:${end?36:44}px">${end?'妹を見つけた':`地下${mem.depth}階へ`}</h1>
     <div class="sub">地下${depth}階を抜けた　／　${Math.floor(tTotal)}秒</div>
-    <div>封印を解くたびに、閉じ込められていたものが出てくる。下へ行くほど封印も化け物も増える。</div>
-    
-    <div class="go">― ${TOUCH?'画面を押して':'クリックで'}降りる ―</div></div>`;
+    ${body}
+    <div class="go">― ${end?'妹と、さらに下へ':(TOUCH?'画面を押して':'クリックで')+'降りる'} ―</div></div>`;
   }
   document.getElementById('ov').classList.remove('hide');document.body.classList.remove('playing');
 }
@@ -794,7 +825,7 @@ function moveCircle(o,dx,dy,r){
 // 拾った時：その場に「+」の文字、左上の対応する表示を光らせる
 let pickTexts=[],hud_hl={k:'',t:0};
 function pickFx(it,text,k){pickTexts.push({x:it.x,y:it.y,text,t:0});hud_hl={k,t:1.6};}
-const ITEM_INFO={talisman:['封印の御札','剥がす（全部で階段の封印が解ける）'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる'],juzu:['数珠','拾うと、この階の化け物の数が分かる']};
+const ITEM_INFO={talisman:['封印の御札','剥がすと封印が一つ解ける'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる'],juzu:['数珠','拾うと、この階の化け物の数が分かる']};
 const USE_ITEMS={bell:1,incense:1,oil:1},ITEM_KANJI={bell:'鈴',incense:'香',oil:'油'};
 let bell=null,incenseT=0,oilT=0,itemMsgCD=0,monKnown=false;
 // 持っているアイテムを使う（パソコン：Eキーかホイールを押す／スマホ：灯の横のボタン）
@@ -1295,10 +1326,25 @@ function bar(x,y,w,v,col,label){
   ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(x+40,y,w,3);
   ctx.fillStyle=col;ctx.fillRect(x+40,y,w*clamp(v/100,0,1),3);
 }
+// 折り返し：「、」「。」や空白の後ろで切る。行の長さはそろえる。行頭に「、。」」などが来ないようにする
+const BRK_AFTER='、。」』）！？…　 ',NO_HEAD='、。」』）！？ーっゃゅょ';
 function wrapText(text,maxW){
+  const Wd=t=>ctx.measureText(t).width,total=Wd(text);
+  if(total<=maxW)return[text];
+  const goal=maxW; // 幅いっぱいまで使い、切る所だけ区切りに合わせる
   const lines=[];let line='';
-  for(const ch of text){if(ctx.measureText(line+ch).width>maxW){lines.push(line);line=ch;}else line+=ch;}
-  if(line)lines.push(line);return lines;
+  const lastBrk=l=>{for(let i=l.length-1;i>0;i--){if(BRK_AFTER.includes(l[i]))return i+1;if('（「『'.includes(l[i]))return i;}return -1;}; // 「（」の前でも切れる
+  for(const ch of text){
+    const cand=line+ch;
+    if(Wd(cand)<=goal||!line){line=cand;continue;}
+    const lb=lastBrk(line);
+    if(lb>0&&lb>=line.length*.35){lines.push(line.slice(0,lb));line=line.slice(lb)+ch;continue;} // 区切りで切る
+    if(Wd(cand)<=maxW){line=cand;continue;} // 区切りが来るまで少し伸ばす
+    if(NO_HEAD.includes(ch)){lines.push(cand);line='';continue;} // 行頭禁止の文字は前の行にぶら下げる
+    lines.push(line);line=ch;
+  }
+  if(line)lines.push(line);
+  return lines.map(l=>l.replace(/^[　 ]+|[　 ]+$/g,'')).filter(l=>l);
 }
 const HUD_L=262; // 左の表示（灯・正気・御札など）の右端
 function centerW(y){if(isPT()){return y>195?VW-28:Math.max(120,VW-2*175);}
@@ -1342,7 +1388,7 @@ function drawHUD(t){
   if(guide())ctx.fillText(P.cover?'灯を小さくしている（襲われない）':run?'走る':'静かに歩く',curX+18,curY+1);ctx.globalAlpha=1;
   // 投げている石
   // 目的
-  let obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=TAL?'階段へ':`封印　${P.tal} / ${TAL}`):P.tal>=TAL?'目的　階段へ（封印が解けた）':`目的　封印の御札を剥がす　${P.tal} / ${TAL}`;
+  let obj=tut&&tut.step<TUT.length-1?'練習中　触れられても助かる':!guide()?(P.tal>=TAL?'階段へ':`封印　${P.tal} / ${TAL}`):P.tal>=TAL?'目的　階段へ（封印が解けた）':`目的　封印の御札を剥がす　${P.tal} / ${TAL}`;
   if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=TAL?'目的　階段へ（封印が解けた）':'目的　封印の御札を剥がす'):(P.tal>=TAL?'階段へ':''); // 数は御札のマークの右に出す
   if(isPT()){
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
@@ -1355,14 +1401,18 @@ function drawHUD(t){
     // 枠と文字はひと回り小さく。高さは中の行数から計算して、文字がはみ出さないようにする
     const pd=14,tw=bw-pd*2,LH=21,GH=20;ctx.font=`${fz(14)}px ${F}`;const lines=wrapText(s.text,tw),glines=wrapText('▶ '+s.goal,tw);
     const bh=pd+52+lines.length*LH+6+glines.length*GH+pd-4,by=isPT()?VH-bh-130/UIS:TOUCH?Math.max(98,VH-bh-10):56;if(isPT())ptBotY=by-6;
-    ctx.fillStyle='rgba(8,6,4,.82)';ctx.fillRect(bx,by,bw,bh);
-    ctx.strokeStyle='rgba(233,180,104,.5)';ctx.lineWidth=1;ctx.strokeRect(bx+.5,by+.5,bw-1,bh-1);
+    // 枠は半透明。歩いている間はさらに薄くして、屋敷が見えるようにする
+    tutFade=lerp(tutFade,(P.spd>20||mvT)?.4:1,.08);ctx.save();ctx.globalAlpha=tutFade;
+    ctx.fillStyle='rgba(8,6,4,.5)';ctx.fillRect(bx,by,bw,bh);
+    ctx.strokeStyle='rgba(233,180,104,.45)';ctx.lineWidth=1;ctx.strokeRect(bx+.5,by+.5,bw-1,bh-1);
+    ctx.shadowColor='#000';ctx.shadowBlur=5;
     ctx.textAlign='left';ctx.font=`${fz(11)}px ${F}`;ctx.fillStyle='rgba(233,180,104,.9)';
     ctx.fillText(`練習 ${tut.step+1} / ${TUT.length}`,bx+pd,by+pd+10);
     ctx.font=`${fz(17)}px ${F}`;ctx.fillStyle='#f0e2c0';ctx.fillText(s.title,bx+pd,by+pd+34);
     ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(225,215,195,.92)';
     lines.forEach((l,i)=>ctx.fillText(l,bx+pd,by+pd+58+i*LH));
     ctx.fillStyle=`rgba(255,210,120,${.65+Math.sin(t*4)*.3})`;glines.forEach((l,i)=>ctx.fillText(l,bx+pd,by+pd+58+lines.length*LH+6+i*GH));
+    ctx.restore();
   }
   // 気配メーター（化け物が近いほど赤く、心音に合わせて脈打つ）
   if(!tut){
