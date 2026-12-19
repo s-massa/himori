@@ -433,6 +433,7 @@ const AU={
   step(v){this.noise(.08,300+Math.random()*250,1.2,v);},
   creak(){this.tone(180+Math.random()*120,.6,.05,'sawtooth',90+Math.random()*60);},
   sting(){[110,116.5,155.6,233].forEach((f,i)=>this.tone(f,1.4,.09,'sawtooth',f*.7,i*.02));this.noise(.9,2000,.7,.25,'bandpass',300);},
+  ignite(){this.tone(220,.08,.12,'square');setTimeout(()=>{this.tone(140,1.4,.14,'triangle');this.tone(70,1.8,.12,'sine');},120);},
   bell(){[523,784,1046].forEach((f,i)=>this.tone(f,2.2-i*.4,.18/(i+1),'sine'));},
   chime(){[880,1318].forEach((f,i)=>this.tone(f,1.2,.12,'triangle',undefined,i*.12));},
   fail(){this.tone(140,.5,.12,'square',70);},
@@ -709,7 +710,8 @@ document.getElementById('ov').addEventListener('click',e=>{
   AU.init();
   if((state==='title'||state==='win')&&locked(mem.depth)){showOverlay('trial');return;} // 製品版にした時だけ効く
   if(state==='title'&&!mem.introSeen&&ovKind!=='intro'){showOverlay('intro');return;} // いちばん最初だけ、物語を見せる
-  if(ovKind==='intro'){if(performance.now()<introReady)return;mem.introSeen=true;saveMem();} // 最初の物語は、最後の「屋敷へ入る」が出るまで飛ばせない（一度きりなので）
+  if(ovKind==='intro'){if(performance.now()<introReady)return;mem.introSeen=true;saveMem();showOverlay('enter');return;}
+  if(ovKind==='enter'){if(performance.now()<introReady)return;newNight();state='play';hideOverlay();P.lightR=0;igniteT=IGNITE;AU.ignite();return;} // 門をくぐると、真っ暗な中で灯がともる // 最初の物語は、最後の「屋敷へ入る」が出るまで飛ばせない（一度きりなので）
   if(state==='win'&&ovKind==='win'&&winInfo&&winInfo.trail){showOverlay('trail');return;} // 5階ごとに、妹の足取りの場面を挟む
   if(state==='title'&&getRun()){resumeRun();}
   else if(state==='title'||state==='dead'||state==='win'){newNight();}
@@ -832,7 +834,11 @@ function showOverlay(kind){
   }else if(kind==='intro'){
     introReady=performance.now()+(STORY_INTRO.length*1.2+1.4)*1000;
     b.innerHTML=`<div class="center story">${trailArt('intro')}${STORY_INTRO.map((l,i)=>`<p style="animation-delay:${i*1.2}s">${l}</p>`).join('')}
-    <div class="go" style="animation-delay:${STORY_INTRO.length*1.2}s">― ${TOUCH?'画面を押して':'クリックで'}屋敷へ入る ―</div></div>`;
+    <div class="go" style="animation-delay:${STORY_INTRO.length*1.2}s">― 屋敷へ向かう ―</div></div>`;
+  }else if(kind==='enter'){ // 最初の物語のあと：屋敷の門の前
+    introReady=performance.now()+3600;
+    b.innerHTML=`<div class="center story">${trailArt('title')}<p style="animation-delay:.8s">門が、少しだけ開いていた。</p><p style="animation-delay:2s">奥で、誰かが灯りを揺らしている。</p>
+    <div class="go" style="animation-delay:3.2s">― 灯をともして、中へ ―</div></div>`;
   }else if(kind==='win'){
     const W_=winInfo||{},end=W_.ending,anim=(arr,d)=>arr.map((l,i)=>`<p style="animation-delay:${i*d}s">${l}</p>`).join('');
     let body,storyCls=true;
@@ -968,6 +974,7 @@ function update(dt){
   if(P.life>0&&P.life<15&&!P.lowWarned){P.lowWarned=true;msg('蝋燭が残りわずか。蝋燭を探せ',3.5);}
   if(P.life>=15)P.lowWarned=false;
   if(oilT>0&&!P.cover){target*=1.35;}
+  if(igniteT>0){igniteT-=dt;const k=1-Math.max(0,igniteT)/IGNITE;target*=k<.12?k*.6:Math.pow(k,1.4);} // ともしたばかりの灯は、ゆっくり大きくなる
   if(flash>0){target+=260*flash/.35;flash-=dt;}
   P.lightR=lerp(P.lightR,target,Math.min(1,dt*(target<P.lightR?9:3)));
 
@@ -1156,7 +1163,7 @@ function die(reason){
   document.exitPointerLock&&document.exitPointerLock();
   setTimeout(()=>showOverlay('dead'),900);
 }
-let winInfo=null,introReady=0;
+let winInfo=null,introReady=0,igniteT=0;const IGNITE=2.2;
 function winNight(){
   state='win';endNightHabits();
   winInfo={trail:TRAIL[depth]||null,ending:depth===30&&!mem.rescued};
@@ -1380,7 +1387,7 @@ function render(dt){
   }
   ctx.save();ctx.globalAlpha=.07;ctx.fillStyle=grains[(t*24|0)%4];ctx.translate(rand(180),rand(180));ctx.fillRect(-180,-180,VW+360,VH+360);ctx.restore();
 
-  if(state==='play'||state==='pause')drawHUD(t);
+  if(state==='play'||state==='pause'){const ha=igniteT>0?Math.max(0,1-igniteT/(IGNITE*.5)):1;if(ha>0){ctx.save();ctx.globalAlpha=ha;drawHUD(t);ctx.restore();}} // 灯がともってから、表示がふわっと出る
 }
 
 function bar(x,y,w,v,col,label){
