@@ -213,7 +213,7 @@ function generate(seed,depth){
   // 御札：互いに離れた部屋
   itemDefs=[];
   const picked=[startTile,exitTile];
-  TAL=talCount(depth);
+  TAL=talCount(depth);ITO_MAX=Math.min(5,3+Math.floor((depth-1)/5)); // 赤い糸を持てる数：1〜5階は3本、6〜10階は4本、11階から5本
   for(let k=0;k<TAL;k++){
     let best=null;
     for(const x of reachRooms){if(used.has(x.i))continue;const c=tc(roomTile(rooms[x.i]));const md=Math.min(...picked.map(p=>dist(tc(p),c)));if(!best||md>best.md)best={i:x.i,md};}
@@ -573,7 +573,7 @@ addEventListener('mousemove',e=>{mouseX=e.clientX/UIS;mouseY=e.clientY/UIS;});
 //  左ボタン長押し  ＝ その場で灯を隠して身を潜める（動かない）
 //  右ボタンで線を描く ＝ 描いている間は化け物が止まる。囲んで離すと、しびれる（どんな形でもいい）
 //  スペース        ＝ 一時停止
-const HOLD_T=0,ITO_MAX=5,HOLD_DRAIN=20,HOLD_REGEN=9,FREEZE_T=2.5,FREEZE_CD=8,SEAL_MAX=4,SEAL_CD=0,SEAL_STUN=6;
+let ITO_MAX=3;const HOLD_T=0,HOLD_DRAIN=20,HOLD_REGEN=9,FREEZE_T=2.5,FREEZE_CD=8,SEAL_MAX=4,SEAL_CD=0,SEAL_STUN=6;
 let leftDownT=0,freezeT=0,drawT=0;const FREEZE_MAX=FREEZE_T;
 let warnCD=0,lastZone=0,breathT=0,stone=null,dangerG=0,chaseG=false;
 cv.addEventListener('mousedown',e=>{
@@ -731,7 +731,7 @@ function showOverlay(kind){
     <div class="hh">道具</div>
     <dl>
       <dt>封印の御札</dt><dd>全部剥がすと階段の封印が解ける</dd>
-      <dt>赤い糸</dt><dd>化け物を囲むのに使う（5本まで）</dd>
+      <dt>赤い糸</dt><dd>化け物を囲むのに使う（持てる数は、はじめ3本。深い階で5本まで増える）</dd>
       <dt>そのほか</dt><dd>深い階では、鈴・身代わり人形・線香・油・数珠も見つかる</dd>
     </dl>
     <div class="note">地下1階は練習の階です。化け物は、あなたがよく隠れる場所を覚えます。</div>
