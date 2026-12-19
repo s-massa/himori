@@ -1554,7 +1554,11 @@ function loop(now){
   render(dt);
   requestAnimationFrame(loop);
 }
-newNight(12345);state='title';showOverlay('title'); // 起動時は保存を消さない（タイトルの背景用に屋敷を作るだけ）
+newNight(12345);state='title';showOverlay('title');
+// 物語の場面だけを見る（アドレスの最後に ?trail=5 ／10／15／20／25、結末は ?trail=30）
+{const q=new URLSearchParams(location.search).get('trail');const d=+q;
+ if(TRAIL[d]){winInfo={trail:TRAIL[d]};mem.depth=mem.depth||1;const md=mem.depth;mem.depth=d+1;showOverlay('trail');mem.depth=md;}
+ else if(d===30){const t=depth;depth=30;winInfo={ending:true};const md=mem.depth;mem.depth=31;showOverlay('win');mem.depth=md;depth=t;}} // 起動時は保存を消さない（タイトルの背景用に屋敷を作るだけ）
 requestAnimationFrame(loop);
 // 確認用
 window.__himori={get P(){return P},get mons(){return mons},get info(){return{W,H,rooms:rooms.length,items:items.map(i=>i.type),mons:mons.length,depth}},start(){AU.init();newNight();state='play';hideOverlay();},aim(x,y){mouseX=x;mouseY=y;},setDepth(d){mem.depth=d;}};
