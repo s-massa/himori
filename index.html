@@ -22,6 +22,10 @@ body.touch .story p{font-size:16px}
 .story .go{opacity:0;animation:fadeIn 1s forwards}
 .box .go.start{font-size:26px;letter-spacing:.25em;margin:26px 0 10px;padding:6px 0}
 body.touch .box .go.start{font-size:28px}
+.keeps{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:10px 0 4px;font-size:13px}
+.keeps span{border:1px solid rgba(255,159,181,.25);padding:2px 8px;color:#6f6458}
+.keeps span.on{color:#ffc4d0;border-color:rgba(255,159,181,.6)}
+.perk{color:#9fe0c0;font-size:14px;margin-top:6px}
 .clue{color:#e9b468;letter-spacing:.2em;font-size:14px;margin-top:14px}
 .tag{color:#a8957a;font-size:15px;letter-spacing:.15em;margin-top:6px}
 @keyframes fadeIn{to{opacity:1}}
@@ -234,6 +238,8 @@ function generate(seed,depth){
   {const pool=[];if(depth>=6)pool.push('bell');if(depth>=11)pool.push('doll');if(depth>=16)pool.push('incense');if(depth>=21)pool.push('oil');
    const nSp=depth>=26?3:depth>=16?2:depth>=6?1:0;
    for(let k=0;k<nSp&&pool.length;k++){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:pool[ri(0,pool.length-1)],t:roomTile(rooms[o.i])});}}
+  // 妹の落とし物：入口から遠い部屋（階段の部屋は除く）の真ん中に置く（乱数は使わない＝続きからでも屋敷の形が変わらない）
+  {const kp=pendingKeep(depth),kr=reachRooms.filter(x=>x.i!==exitRoom&&rooms[x.i].cy*W+rooms[x.i].cx!==exitTile);if(kp&&kr.length){const o=kr[seed%Math.min(3,kr.length)],rm=rooms[o.i];itemDefs.push({type:'keep',kid:kp.id,t:rm.cy*W+rm.cx});}}
   // 化け物：入口から遠い部屋
   const nMon=monCount(depth); // 6階から5階ごとに1体増える（最大8体）
   monTiles=[];
@@ -481,7 +487,7 @@ function drawMap(t){
   ctx.strokeStyle='rgba(207,198,176,.25)';ctx.lineWidth=1;ctx.strokeRect(mx-6.5,my-6.5,mw+13,mh+13);
   ctx.globalAlpha=.5;ctx.drawImage(mapCv,mx,my,mw,mh);ctx.globalAlpha=1;
   const k=MS*sc/T,dot=(p,col,r)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(mx+p.x*k,my+p.y*k,r*(TOUCH?1.5:1),0,7);ctx.fill();};
-  for(const it of items){if(it.got||!explored[tileOf(it.x,it.y)])continue;dot(it,it.type==='talisman'?'#ffd36a':it.type==='candle'?'#ff9a4a':it.type==='ito'?'#e88aa0':ITEM_INFO[it.type]&&it.type!=='candle'?'#9fe0c0':'#a33',it.type==='ito'?2:2.6);}
+  for(const it of items){if(it.got||!explored[tileOf(it.x,it.y)])continue;dot(it,it.type==='talisman'?'#ffd36a':it.type==='candle'?'#ff9a4a':it.type==='ito'?'#e88aa0':it.type==='keep'?'#ff9fb5':ITEM_INFO[it.type]&&it.type!=='candle'?'#9fe0c0':'#a33',it.type==='ito'?2:2.6);}
   const e=tc(exitTile);if(explored[exitTile]){ctx.fillStyle=P.tal>=TAL?'#9cc4ff':'#5b6f8f';ctx.fillRect(mx+e.x*k-3.5,my+e.y*k-3.5,7,7);}
   // 化け物：近づいた時（気配が「近い」以上）・見えている時・追われている時は、壁の向こうでも地図に出す
   for(const M of mons){
@@ -544,12 +550,14 @@ function newNight(seed){
   buildWorld(nightSeed);
   heat=new Float32Array(W*H);
   explored=new Uint8Array(W*H);mapDirty=true;
+  if(hasKeep('omamori'))explored[exitTile]=1; // 鈴のお守り：地図に階段の場所が出る
   const s=tc(startTile);
   P={x:s.x,y:s.y,spd:0,life:100,san:100,lightR:260,tal:0,cover:false,cool:0,dirX:0,dirY:1,coverT:0,sealCool:0,ito:1,hold:100,item:null,doll:0,safeT:0};
+  if(hasKeep('himo'))P.ito=2; // 赤い髪紐：赤い糸を1本多く持って始める
   stone=null;freezeT=0;leftDownT=0;
   const lvSpd=depth===1?.75:1+(depth-1)*.04; // 地下1階だけ少しゆっくり
   mons=monTiles.map(t=>{const m=tc(t);return{x:m.x,y:m.y,state:'patrol',target:null,path:[],repath:0,stun:0,lastSeen:null,lostT:0,lookT:0,face:rand(7),sniffed:false,spdK:lvSpd*rand(.95,1.05)};});
-  bell=null;incenseT=0;oilT=0;monKnown=false;
+  bell=null;incenseT=0;oilT=0;monKnown=false;keepFound=null;keepHere=(itemDefs.find(d=>d.type==='keep')||{}).kid||null;
   items=itemDefs.map(d=>({...d,...tc(d.t),got:false,ph:Math.random()*6}));
   wasCorpse=mem.corpse;
   if(false&&mem.corpse){ // 亡骸は分かりにくいので出さない
@@ -709,6 +717,17 @@ document.getElementById('ov').addEventListener('click',e=>{
 });
 
 // ===== 物語：妹を助けに行く =====
+// 妹の落とし物：5階ごとに屋敷のどこかにある。拾えなかったら次の階へ流れていく。5つ集めると、30階から先で妹を助けられる
+const KEEPS=[
+  {id:'himo',name:'赤い髪紐',floor:5,text:'妹の赤い髪紐。まだ、かすかに温かい。',perk:'赤い糸を1本多く持って、各階を始める'},
+  {id:'fumi',name:'妹の手紙',floor:10,text:'「たすけて。下にいる」と、妹の字で書いてあった。',perk:'化け物の気配が、遠くから分かる'},
+  {id:'omamori',name:'鈴のお守り',floor:15,text:'妹がいつも持っていたお守り。振ると、下の方で何かが応えた。',perk:'各階のはじめに、地図に階段の場所が出る'},
+  {id:'kire',name:'着物の切れ端',floor:20,text:'妹の着物の切れ端。化け物の足跡のそばに落ちていた。',perk:'灯が少し大きくなる'},
+  {id:'zori',name:'片方の草履',floor:25,text:'妹の草履が片方だけ。「来ないで」と、声がした。',perk:'走っても、足音が少し静かになる'},
+];
+const hasKeep=id=>(mem.keeps||[]).includes(id);
+const keepCount=()=>(mem.keeps||[]).length;
+function pendingKeep(d){return KEEPS.find(k=>k.floor<=d&&!hasKeep(k.id))||null;} // この階に置く落とし物（まだ拾っていない一番古いもの）
 const STORY_INTRO=['あの夜、妹が地下へ連れていかれた。','この屋敷は、生きている。<br>妹を隠すため、<br>入るたびに部屋を組み替える。','階段には、封印の御札。<br>剥がせば、道は開く。<br>閉じ込められたものも、目を覚ます。','それでも、行く。<br>灯を持って。'];
 const STORY={ // その階を抜けた時に見つかる手がかり
   5:['赤い髪紐','妹の赤い髪紐が落ちていた。<br>まだ、かすかに温かい。'],
@@ -717,7 +736,7 @@ const STORY={ // その階を抜けた時に見つかる手がかり
   20:['着物の切れ端','妹の着物の切れ端が落ちていた。<br>化け物の足跡のそばに。'],
   25:['「来ないで」','「来ないで」と、妹の声。<br>どうして。'],
 };
-const STORY_END=['最後の封印の向こうに、妹がいた。','眠るように座っていた。<br>手を取ると、温かかった。','妹は、さらに下を見て言った。<br>「まだ、みんないるの」'];
+const STORY_END=['最後の封印の向こうに、妹がいた。','集めた落とし物を見せると、<br>妹は、ゆっくり目を開けた。','手を取ると、温かかった。','妹は、さらに下を見て言った。<br>「まだ、みんないるの」'];
 const STORY_AFTER=['下から、知らない子どもの声がする。','妹が、暗がりの奥を指さした。','「みんな」は、まだ下にいる。','御札の裏に、名前がいくつもあった。'];
 const WHISPER=['下から、妹の声がした気がする。','妹は、もっと下にいる。','灯を高く掲げる。まだ、行ける。','封印の向こうで、何かが息をしている。'];
 function storyFor(d){if(d===30)return['妹',null];if(STORY[d])return STORY[d];if(d>30&&d%5===0)return['',STORY_AFTER[((d-35)/5)%STORY_AFTER.length]];return null;}
@@ -771,7 +790,7 @@ function showOverlay(kind){
   if(kind==='title'){
     b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり</div><div class="tag">妹は、この屋敷の底にいる。</div>
     ${getRun()?`<div class="go start">― 続きから ―</div><div class="small">地下${mem.depth}階の途中から</div><button id="fresh" class="back" style="margin-top:6px">この階を最初から</button>`:'<div class="go start">― 始める ―</div>'}
-    <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階<br>これまでの夜：${mem.nights}</div>
+    <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階<br>これまでの夜：${mem.nights}<br>妹の落とし物：${keepCount()} / ${KEEPS.length}${mem.rescued?'（妹を助けた）':''}</div>
     <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
     document.getElementById('opt').onclick=()=>showOverlay('options');
     const fr=document.getElementById('fresh');if(fr)fr.onclick=()=>{AU.init();clearRun();newNight();state='play';hideOverlay();};
@@ -793,10 +812,11 @@ function showOverlay(kind){
     document.getElementById('o-back').onclick=()=>showOverlay('options');
   }else if(kind==='pause'){
     b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1>
+    <div class="keeps">${KEEPS.map(k=>`<span class="${hasKeep(k.id)?'on':''}">${hasKeep(k.id)?k.name:'？'}</span>`).join('')}</div>
     ${volRow}
     <div class="go">― ${TOUCH?'画面を押して戻る':'クリックかスペースで戻る'} ―</div>
     <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
-    <div class="small" style="font-size:12px;color:#8a7f6a">${tut?'練習の途中は保存されません':'タイトルの「続きから」で、この場所から続けられます'}</div></div>`;
+    <div class="small" style="font-size:12px;color:#8a7f6a">${tut?'練習の途中は保存されません':'タイトルの「続きから」で再開できます'}</div></div>`;
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveRun();saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
@@ -814,11 +834,15 @@ function showOverlay(kind){
     b.innerHTML=`<div class="center story">${STORY_INTRO.map((l,i)=>`<p style="animation-delay:${i*1.2}s">${l}</p>`).join('')}
     <div class="go" style="animation-delay:${STORY_INTRO.length*1.2}s">― ${TOUCH?'画面を押して':'クリックで'}屋敷へ入る ―</div></div>`;
   }else if(kind==='win'){
-    const st=storyFor(depth),end=depth===30;
-    const body=end?STORY_END.map((l,i)=>`<p style="animation-delay:${i*1.4}s">${l}</p>`).join('')
-      :st?`${st[0]?`<div class="clue">手がかり：${st[0]}</div>`:''}<p>${st[1]}</p>`
-      :`<div>${WHISPER[depth%WHISPER.length]}</div>`;
-    b.innerHTML=`<div class="center${end||st?' story':''}"><h1 style="font-size:${end?36:44}px">${end?'妹を見つけた':`地下${mem.depth}階へ`}</h1>
+    const W_=winInfo||{},end=W_.ending,anim=(arr,d)=>arr.map((l,i)=>`<p style="animation-delay:${i*d}s">${l}</p>`).join('');
+    let body,storyCls=true;
+    if(end)body=anim(STORY_END,1.4);
+    else if(W_.shadow)body=`<p>最後の封印の向こうに、妹の影が見えた。<br>けれど、手が届かない。</p><div class="clue">妹の落とし物が、まだ足りない（${keepCount()} / ${KEEPS.length}）</div>`;
+    else if(W_.found){const k=KEEPS.find(x=>x.id===W_.found);body=`<div class="clue">妹の落とし物：${k.name}（${keepCount()} / ${KEEPS.length}）</div><p>${k.text}</p><div class="perk">これから：${k.perk}</div>`;}
+    else if(W_.missed)body=`<p>妹の落とし物を、見つけられなかった。<br>下の階へ、流れていったようだ。</p>`;
+    else if(mem.rescued&&depth%5===0)body=`<p>${STORY_AFTER[(depth/5)%STORY_AFTER.length]}</p>`;
+    else{body=`<div>${WHISPER[depth%WHISPER.length]}</div>`;storyCls=false;}
+    b.innerHTML=`<div class="center${storyCls?' story':''}"><h1 style="font-size:${end?36:44}px">${end?'妹を助けた':`地下${mem.depth}階へ`}</h1>
     <div class="sub">地下${depth}階を抜けた　／　${Math.floor(tTotal)}秒</div>
     ${body}
     <div class="go">― ${end?'妹と、さらに下へ':(TOUCH?'画面を押して':'クリックで')+'降りる'} ―</div></div>`;
@@ -856,9 +880,9 @@ function moveCircle(o,dx,dy,r){
 // 拾った時：その場に「+」の文字、左上の対応する表示を光らせる
 let pickTexts=[],hud_hl={k:'',t:0};
 function pickFx(it,text,k){pickTexts.push({x:it.x,y:it.y,text,t:0});hud_hl={k,t:1.6};}
-const ITEM_INFO={talisman:['封印の御札','剥がすと封印が一つ解ける'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる'],juzu:['数珠','拾うと、この階の化け物の数が分かる']};
+const ITEM_INFO={talisman:['封印の御札','剥がすと封印が一つ解ける'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる'],keep:['妹の落とし物','拾って持ち帰る'],juzu:['数珠','拾うと、この階の化け物の数が分かる']};
 const USE_ITEMS={bell:1,incense:1,oil:1},ITEM_KANJI={bell:'鈴',incense:'香',oil:'油'};
-let bell=null,incenseT=0,oilT=0,itemMsgCD=0,monKnown=false;
+let bell=null,incenseT=0,oilT=0,itemMsgCD=0,monKnown=false,keepFound=null,keepHere=null;
 // 持っているアイテムを使う（パソコン：Eキーかホイールを押す／スマホ：灯の横のボタン）
 function useItem(){
   if(state!=='play'||!P.item)return;const k=P.item;P.item=null;
@@ -941,10 +965,11 @@ function update(dt){
   if(P.life>0&&P.life<15&&!P.lowWarned){P.lowWarned=true;msg('蝋燭が残りわずか。蝋燭を探せ',3.5);}
   if(P.life>=15)P.lowWarned=false;
   if(oilT>0&&!P.cover){target*=1.35;}
+  if(hasKeep('kire')&&!P.cover)target*=1.1; // 着物の切れ端：灯が少し大きい
   if(flash>0){target+=260*flash/.35;flash-=dt;}
   P.lightR=lerp(P.lightR,target,Math.min(1,dt*(target<P.lightR?9:3)));
 
-  const noiseR=Math.min(620,Math.max(0,P.spd-85)*1.7);
+  const noiseR=Math.min(620,Math.max(0,P.spd-85)*1.7)*(hasKeep('zori')?.7:1); // 片方の草履：足音が静か
   stepAcc+=moved;
   if(stepAcc>40){stepAcc=0;AU.step(Math.min(.6,.1+P.spd/800));if(noiseR>40)ripples.push({x:P.x,y:P.y,r:10,max:noiseR,t:0});}
 
@@ -980,6 +1005,8 @@ function update(dt){
     else if(it.type==='ito'){if(P.ito>=ITO_MAX){it.got=false;continue;}P.ito++;AU.chime();if(guide())msg(`赤い糸：囲める回数が ${P.ito} 回になった`,2.4);pickFx(it,'囲む +1','ito');}
     else if(USE_ITEMS[it.type]){if(P.item){it.got=false;if(itemMsgCD<=0){msg(`${ITEM_INFO[P.item][0]}を使ってから拾える（持てるのは1つ）`,2);itemMsgCD=3;}continue;}
       P.item=it.type;AU.chime();msg(`${ITEM_INFO[it.type][0]}：${ITEM_INFO[it.type][1]}（${TOUCH?'灯の横のボタン':'Eキーかホイールを押す'}で使う）`,3.5);pickFx(it,ITEM_INFO[it.type][0],'item');}
+    else if(it.type==='keep'){const k=KEEPS.find(x=>x.id===it.kid);if(k&&!hasKeep(k.id)){mem.keeps=(mem.keeps||[]).concat(k.id);saveMem();keepFound=k.id;}
+      AU.bell();shake=.2;msg(`妹の落とし物：${k.name}（${keepCount()} / ${KEEPS.length}）`,4);setTimeout(()=>msg(k.text,5),1200);pickFx(it,k.name,'item');}
     else if(it.type==='juzu'){monKnown=true;AU.chime();msg(`数珠が震えた。この階には、${mons.length}体いる`,3.5);pickFx(it,`化け物 ${mons.length}体`,'item');}
     else if(it.type==='doll'){if(P.doll>=1){it.got=false;continue;}P.doll=1;AU.chime();msg('身代わり人形：触れられても1回だけ助かる',3);pickFx(it,'身代わり人形','item');}
     else if(it.type==='stone'){if(P.stones>=5){it.got=false;continue;}P.stones=Math.min(5,P.stones+2);AU.clack();msg(`石を拾った（${P.stones}個）`,1.8);}
@@ -1129,8 +1156,12 @@ function die(reason){
   document.exitPointerLock&&document.exitPointerLock();
   setTimeout(()=>showOverlay('dead'),900);
 }
+let winInfo=null;
 function winNight(){
   state='win';endNightHabits();
+  winInfo={found:keepFound,missed:keepHere&&!keepFound?keepHere:null,
+    ending:depth>=30&&keepCount()===KEEPS.length&&!mem.rescued,shadow:depth===30&&keepCount()<KEEPS.length};
+  if(winInfo.ending)mem.rescued=true; // 妹を助けた
   mem.nights++;mem.depth=depth+1;mem.best=Math.max(mem.best,mem.depth);saveMem();clearRun();AU.bell();
   document.exitPointerLock&&document.exitPointerLock();
   setTimeout(()=>showOverlay(locked(mem.depth)?'trial':'win'),600);
@@ -1182,6 +1213,8 @@ function drawSpItem(c,k,x,y,t){
   else if(k==='incense'){c.fillStyle='#5a7a4a';c.fillRect(-1.2,-10,2.4,18);c.fillStyle='#ff7a3a';c.beginPath();c.arc(0,-10,1.8,0,7);c.fill();
     c.shadowBlur=0;c.strokeStyle='rgba(220,220,220,.35)';c.lineWidth=1.2;c.beginPath();c.moveTo(0,-11);for(let i=1;i<6;i++)c.lineTo(Math.sin(t*2+i)*3,-11-i*4);c.stroke();
     c.fillStyle='#6b4a2a';c.fillRect(-6,7,12,4);}
+  else if(k==='keep'){c.shadowColor='rgba(255,170,190,.95)';c.shadowBlur=22+6*Math.sin(t*3);c.fillStyle='rgba(255,235,240,.95)';c.beginPath();c.arc(0,0,6,0,7);c.fill();
+    c.strokeStyle='#d8263a';c.lineWidth=2.5;c.beginPath();c.moveTo(-9,4);c.quadraticCurveTo(0,-12,9,4);c.stroke();c.beginPath();c.moveTo(0,0);c.lineTo(-4,12);c.moveTo(0,0);c.lineTo(5,12);c.stroke();}
   else if(k==='juzu'){c.fillStyle='#6a3a2a';for(let i=0;i<12;i++){const a=i/12*Math.PI*2;c.beginPath();c.arc(Math.cos(a)*8,Math.sin(a)*7,2.2,0,7);c.fill();}c.fillStyle='#c8202a';c.fillRect(-1.5,7,3,7);}
   else if(k==='oil'){c.fillStyle='#8a5a2a';c.beginPath();c.ellipse(0,2,7,8,0,0,7);c.fill();c.fillStyle='#5a3a1a';c.fillRect(-3,-10,6,5);c.fillStyle='rgba(255,220,140,.6)';c.fillRect(-4,0,3,4);}
   c.restore();
@@ -1256,7 +1289,7 @@ function render(dt){
       ctx.fillStyle='#6b4a2a';ctx.fillRect(-8,-9,16,3);ctx.fillRect(-8,6,16,3);ctx.fillStyle='#c8202a';ctx.fillRect(-6,-6,12,12);
       ctx.strokeStyle='#ff6a6a';ctx.lineWidth=1;for(let k=-4;k<=4;k+=2.5){ctx.beginPath();ctx.moveTo(-6,k);ctx.lineTo(6,k+1);ctx.stroke();}
       ctx.beginPath();ctx.moveTo(6,2);ctx.quadraticCurveTo(14,8,10,14);ctx.stroke();ctx.restore();}
-    else if(USE_ITEMS[it.type]||it.type==='doll'||it.type==='juzu')drawSpItem(ctx,it.type,p.x,p.y+Math.sin(t*2+it.ph)*2,t);
+    else if(USE_ITEMS[it.type]||it.type==='doll'||it.type==='juzu'||it.type==='keep')drawSpItem(ctx,it.type,p.x,p.y+Math.sin(t*2+it.ph)*2,t);
     else if(it.type==='stone'){ctx.fillStyle='#8f877a';for(const[a,b,r]of[[-5,2,4],[4,-1,5],[1,5,3.5]]){ctx.beginPath();ctx.arc(p.x+a,p.y+b,r,0,7);ctx.fill();}ctx.fillStyle='rgba(255,255,255,.15)';ctx.beginPath();ctx.arc(p.x+3,p.y-3,2,0,7);ctx.fill();}
     else drawBlood(ctx,p.x,p.y,it.seed);
   }
@@ -1449,7 +1482,7 @@ function drawHUD(t){
   }
   // 気配メーター（化け物が近いほど赤く、心音に合わせて脈打つ）
   if(!tut){
-    const nd=nearestMon().d,k=clamp(1-nd/650,0,1),bw=TOUCH?70:Math.max(60,Math.min(200,centerW(52)-130)),bx=TOUCH?98:VW/2-bw/2,by=TOUCH?86:52; // スマホは赤い糸の下（灯を絞るのすぐ上）
+    const nd=nearestMon().d,k=clamp(1-nd/(hasKeep('fumi')?900:650),0,1),bw=TOUCH?70:Math.max(60,Math.min(200,centerW(52)-130)),bx=TOUCH?98:VW/2-bw/2,by=TOUCH?86:52; // スマホは赤い糸の下（灯を絞るのすぐ上）
     const beat=k>0?Math.pow(Math.max(0,Math.sin(t*(2+k*5))),8):0;
     ctx.textAlign='right';ctx.font=`${fz(13)}px ${F}`;ctx.fillStyle=k>.6?'rgba(240,90,70,.95)':'rgba(207,198,176,.7)';ctx.fillText('気配',TOUCH?28+ctx.measureText('気配').width:bx-10,by+1);
     ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(bx,by-3,bw,6);
@@ -1458,7 +1491,7 @@ function drawHUD(t){
   }
   // 灯の届く所にあるアイテムには、名前と効き目を出す
   for(const it of items){
-    const inf=ITEM_INFO[it.type];if(it.got||!inf||(!guide()&&!(USE_ITEMS[it.type]||it.type==='doll'||it.type==='juzu')))continue;
+    const inf=ITEM_INFO[it.type];if(it.got||!inf||(!guide()&&!(USE_ITEMS[it.type]||it.type==='doll'||it.type==='juzu'||it.type==='keep')))continue;
     const d=dist(P,it);if(d>P.lightR*.95||d<14||!hasLOS(P.x,P.y,it.x,it.y))continue;
     let x=it.x-cam.x;const y=it.y-cam.y-30,a=clamp((P.lightR*.95-d)/60,0,1);
     const sub=it.type==='ito'&&P.ito>=ITO_MAX?`もう持てない（最大${ITO_MAX}）`:inf[1];
