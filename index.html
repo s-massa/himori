@@ -769,7 +769,7 @@ function showOverlay(kind){
   if(kind==='title'){
     b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり</div><div class="tag">妹は、この屋敷の底にいる。</div>
     ${getRun()?`<div class="go start">― 続きから ―</div><div class="small">地下${mem.depth}階の途中から</div><button id="fresh" class="back" style="margin-top:6px">この階を最初から</button>`:'<div class="go start">― 始める ―</div>'}
-    <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
+    <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階<br>これまでの夜：${mem.nights}</div>
     <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
     document.getElementById('opt').onclick=()=>showOverlay('options');
     const fr=document.getElementById('fresh');if(fr)fr.onclick=()=>{AU.init();clearRun();newNight();state='play';hideOverlay();};
