@@ -14,6 +14,17 @@ body{touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:tr
 body.touch.playing #tc{display:block}
 body.touch #ov{align-items:flex-start}
 body.touch #ov .box{margin:auto}
+.volrow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;font-size:14px}
+.volrow input{width:150px}.volrow #volv{min-width:2em;text-align:right}
+button.spk{display:inline-flex;align-items:center;justify-content:center;width:44px;height:40px;padding:0!important;color:#e8dcc0}
+button.spk.off{color:#d77a64;border-color:rgba(215,122,100,.6)}
+.howto{text-align:left;max-width:440px;margin:6px auto 0;line-height:1.75}
+.howto .hh{color:#e9b468;font-size:14px;letter-spacing:.25em;margin:16px 0 6px;padding-bottom:3px;border-bottom:1px solid rgba(233,180,104,.25)}
+.howto p{margin:0 0 4px}
+.howto dl{display:grid;grid-template-columns:max-content 1fr;gap:8px 14px;margin:0}
+.howto dt{color:#f0e2c0;font-weight:bold}.howto dd{margin:0;color:#d8ccb4}
+.howto .note{font-size:13px;color:#8a7f6a;margin-top:14px}
+body.touch .howto{font-size:15px}
 .tb{position:fixed;z-index:3;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#e8dcc0;font-size:17px;letter-spacing:.1em;border:1.5px solid rgba(233,180,104,.55);background:rgba(20,14,8,.55);touch-action:none}
 .tb.on{background:rgba(233,150,70,.55);border-color:#ffd9a0;color:#fff}
 .tb.off{opacity:.35}
@@ -40,6 +51,9 @@ body.touch .box .sub{font-size:15px}
 .center{text-align:center}
 .box .menu{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:10px}
 .box .menu button,.box button.big,.box button.back{font-size:16px;padding:10px 22px;min-width:220px;color:#cfc6b0;border-color:#6a5f4e}
+.box .volrow button.spk{min-width:0;width:44px;height:40px;padding:0;flex:none}
+.box .volrow button.spk.off{color:#d77a64;border-color:rgba(215,122,100,.6)}
+.box .menu .volrow{width:100%}
 .box button.big{margin-top:18px}
 @keyframes bl{50%{opacity:.35}}
 </style>
@@ -639,12 +653,12 @@ addEventListener('keydown',e=>{
 addEventListener('blur',pauseGame);
 document.addEventListener('input',e=>{
   if(e.target.id!=='vol')return;
-  AU.init();VOL.v=e.target.value/100;VOL.muted=false;saveVol();AU.setVolume();
+  AU.init();VOL.v=e.target.value/100;VOL.muted=false;saveVol();AU.setVolume();syncMute();
   const s=document.getElementById('volv');if(s)s.textContent=Math.round(VOL.v*100);
   AU.tone(660,.25,.15,'sine');
 });
 document.getElementById('ov').addEventListener('click',e=>{
-  if(e.target.tagName==='BUTTON'||e.target.tagName==='INPUT')return;
+  if(e.target.closest('button,input,.volrow'))return; // ボタン（中のマークも含む）や音量の所を押しても始まらない
   if(ovKind==='options'||ovKind==='howto'||ovKind==='trial')return; // 設定の画面では、ボタン以外を押しても始まらない
   AU.init();
   if((state==='title'||state==='win')&&locked(mem.depth)){showOverlay('trial');return;} // 製品版にした時だけ効く
@@ -664,22 +678,39 @@ function habitLines(){
   return'それが知っている癖：'+arr.map(x=>`${TYPE_JA[x.k]}${x.v>=3?'（確信）':''}`).join('、');
 }
 let ovKind='';
-function bindMute(){const m=document.getElementById('mute');if(!m)return;m.onclick=e=>{AU.init();VOL.muted=!VOL.muted;saveVol();AU.setVolume();e.target.textContent=VOL.muted?'音を出す':'音を消す';const v=document.getElementById('volv');if(v)v.textContent=VOL.muted?'消音中':Math.round(VOL.v*100);};}
+// スピーカーのマーク（消音中は斜線）
+function spkIcon(muted){return `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" fill-opacity=".25"/>${muted?'<path d="M3 3l18 18"/>':'<path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>'}</svg>`;}
+function syncMute(){const m=document.getElementById('mute');if(m){m.innerHTML=spkIcon(VOL.muted);m.classList.toggle('off',VOL.muted);m.title=VOL.muted?'消音中（押すと音が出る）':'押すと消音';}}
+function bindMute(){const m=document.getElementById('mute');if(!m)return;syncMute();m.onclick=()=>{AU.init();VOL.muted=!VOL.muted;saveVol();AU.setVolume();syncMute();};}
 function showOverlay(kind){
   const b=document.getElementById('ovbox');
   ovKind=kind;
   setTimeout(bindMute,0);
-  const volRow=`<div style="margin-top:10px;font-size:14px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>`;
-  const howto=`<div style="font-size:19px;color:#f0e2c0">目的：屋敷で<span class="k">御札を全部</span>集めて、<span class="k">出口の階段</span>から地下へ降りる。</div>
-    <div style="margin:6px 0 16px">化け物に触れられたら終わり。地下へ行くほど広く、暗く、化け物が増える。</div>
-    ${TOUCH?`<div><span class="k">画面の左半分</span>　指を置いてずらすと、その方向へ歩く。大きくずらすほど速いが、うるさい</div>
-    <div><span class="k">「灯」ボタン</span>　押している間、灯が小さくなる。その間は襲われず、化け物は離れていく（動けない・長くは続かない）</div>
-    <div><span class="k">画面の右半分</span>　指でなぞって線を描く。化け物を囲んで離すと6秒しびれる（赤い糸を1本使う）</div>
-    <div><span class="k">「II」ボタン</span>　一時停止</div>`:`<div><span class="k">マウス</span>　カーソルの方へ歩く。遠くに置くほど速いが、うるさい</div>
-    <div><span class="k">左ボタン</span>　押している間、灯が小さくなる。その間は襲われず、化け物は離れていく（動けない・長くは続かない）</div>
-    <div><span class="k">右ボタンで線を描く</span>　化け物を囲んで離すと6秒しびれる（赤い糸を1本使う）</div>
-    <div><span class="k">スペース</span>　一時停止</div>`}
-    <div class="small" style="font-size:13px;color:#8a7f6a">地下1階は練習の階です。<br>化け物は、あなたが<span class="warn">どんな場所に隠れるか</span>を覚えます。同じ隠れ方は通じなくなります。</div>`;
+  const volRow=`<div class="volrow">音量<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}"><span id="volv">${Math.round(VOL.v*100)}</span><button id="mute" class="spk"></button></div>`;
+  const howto=`<div class="howto">
+    <div class="hh">目的</div>
+    <p>屋敷で<span class="k">御札を全部</span>集めて、<span class="k">出口の階段</span>から下の階へ降りる。</p>
+    <p>化け物に触れられたら終わり。下へ行くほど広くなり、化け物も増える。</p>
+    <div class="hh">操作</div>
+    <dl>${TOUCH?`
+      <dt>画面の左半分</dt><dd>指を置いてずらすと歩く。大きくずらすと走る（足音で気づかれやすい）</dd>
+      <dt>「灯」ボタン</dt><dd>押している間、灯が小さくなる。その間は襲われず、化け物は離れていく</dd>
+      <dt>画面の右半分</dt><dd>指でなぞって化け物を囲むと、6秒しびれる（赤い糸を1本使う）</dd>
+      <dt>「II」ボタン</dt><dd>一時停止</dd>`:`
+      <dt>マウス</dt><dd>カーソルの方へ歩く。遠くに置くほど速い（足音で気づかれやすい）</dd>
+      <dt>左ボタン</dt><dd>押している間、灯が小さくなる。その間は襲われず、化け物は離れていく</dd>
+      <dt>右ボタン</dt><dd>線を描いて化け物を囲むと、6秒しびれる（赤い糸を1本使う）</dd>
+      <dt>Eキー</dt><dd>持っている道具を使う</dd>
+      <dt>スペース</dt><dd>一時停止</dd>`}
+    </dl>
+    <div class="hh">道具</div>
+    <dl>
+      <dt>御札</dt><dd>全部集めると出口が開く</dd>
+      <dt>赤い糸</dt><dd>化け物を囲むのに使う（5本まで）</dd>
+      <dt>そのほか</dt><dd>深い階では、鈴・身代わり人形・線香・油・数珠も見つかる</dd>
+    </dl>
+    <div class="note">地下1階は練習の階です。化け物は、あなたがよく隠れる場所を覚えます。</div>
+  </div>`;
   const first=!mem.tutDone&&mem.nights===0; // 説明はいちばん最初だけ。あとは「設定」から見られる
   if(kind==='title'){
     b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり　―　試作 第二版</div>
@@ -694,7 +725,6 @@ function showOverlay(kind){
     <button id="o-howto">遊び方を見る</button>
     <button id="o-tut">練習をもう一度やる</button>
     ${volRow}
-    <button id="mute">${VOL.muted?'音を出す':'音を消す'}</button>
     <button id="wipe">記録と化け物の記憶を消す</button>
     <button id="o-back" class="back">戻る</button></div>
     </div>`;
@@ -707,9 +737,9 @@ function showOverlay(kind){
     document.getElementById('o-back').onclick=()=>showOverlay('options');
   }else if(kind==='pause'){
     b.innerHTML=`<div class="center"><h1 style="font-size:36px">一時停止</h1>
-    <div style="margin-top:10px;font-size:13px">音量　<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}" style="vertical-align:middle;width:160px"> <span id="volv">${VOL.muted?'消音中':Math.round(VOL.v*100)}</span></div>
+    ${volRow}
     <div class="go">― ${TOUCH?'画面を押して戻る':'クリックかスペースで戻る'} ―</div>
-    <button id="mute" style="margin-top:18px">${VOL.muted?'音を出す':'音を消す'}</button> <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
+    <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
     <div class="small" style="font-size:12px;color:#8a7f6a">今の階は最初からやり直しになります</div></div>`;
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
@@ -1322,16 +1352,17 @@ function drawHUD(t){
   if(!tut)ptBotY=0;
   if(tut){
     const s=Object.assign({},TUT[tut.step],TOUCH?TUT_TOUCH[tut.step]:{}),rL=HUD_L,rR=VW-24,bw=isPT()?VW-20:TOUCH?Math.min(310,VW*.42):Math.max(260,Math.min(560,rR-rL)),bx=TOUCH?10:Math.max(rL,Math.min(VW/2-bw/2,rR-bw)); // スマホは左側に出して、自分の姿を隠さない
-    ctx.font=`${fz(16)}px ${F}`;const lines=wrapText(s.text,bw-48);
-    const bh=96+lines.length*26+(wrapText('▶ '+s.goal,bw-48).length-1)*24,by=isPT()?VH-bh-130/UIS:TOUCH?Math.max(98,VH-bh-10):56;if(isPT())ptBotY=by-6;
+    // 枠と文字はひと回り小さく。高さは中の行数から計算して、文字がはみ出さないようにする
+    const pd=14,tw=bw-pd*2,LH=21,GH=20;ctx.font=`${fz(14)}px ${F}`;const lines=wrapText(s.text,tw),glines=wrapText('▶ '+s.goal,tw);
+    const bh=pd+52+lines.length*LH+6+glines.length*GH+pd-4,by=isPT()?VH-bh-130/UIS:TOUCH?Math.max(98,VH-bh-10):56;if(isPT())ptBotY=by-6;
     ctx.fillStyle='rgba(8,6,4,.82)';ctx.fillRect(bx,by,bw,bh);
     ctx.strokeStyle='rgba(233,180,104,.5)';ctx.lineWidth=1;ctx.strokeRect(bx+.5,by+.5,bw-1,bh-1);
-    ctx.textAlign='left';ctx.font=`${fz(13)}px ${F}`;ctx.fillStyle='rgba(233,180,104,.9)';
-    ctx.fillText(`練習 ${tut.step+1} / ${TUT.length}`,bx+24,by+24);
-    ctx.font=`${TOUCH?20:22}px ${F}`;ctx.fillStyle='#f0e2c0';ctx.fillText(s.title,bx+24,by+52);
-    ctx.font=`${fz(16)}px ${F}`;ctx.fillStyle='rgba(225,215,195,.92)';
-    lines.forEach((l,i)=>ctx.fillText(l,bx+24,by+84+i*26));
-    ctx.fillStyle=`rgba(255,210,120,${.65+Math.sin(t*4)*.3})`;wrapText('▶ '+s.goal,bw-48).forEach((l,i)=>ctx.fillText(l,bx+24,by+84+lines.length*26+8+i*24));
+    ctx.textAlign='left';ctx.font=`${fz(11)}px ${F}`;ctx.fillStyle='rgba(233,180,104,.9)';
+    ctx.fillText(`練習 ${tut.step+1} / ${TUT.length}`,bx+pd,by+pd+10);
+    ctx.font=`${fz(17)}px ${F}`;ctx.fillStyle='#f0e2c0';ctx.fillText(s.title,bx+pd,by+pd+34);
+    ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(225,215,195,.92)';
+    lines.forEach((l,i)=>ctx.fillText(l,bx+pd,by+pd+58+i*LH));
+    ctx.fillStyle=`rgba(255,210,120,${.65+Math.sin(t*4)*.3})`;glines.forEach((l,i)=>ctx.fillText(l,bx+pd,by+pd+58+lines.length*LH+6+i*GH));
   }
   // 気配メーター（化け物が近いほど赤く、心音に合わせて脈打つ）
   if(!tut){
@@ -1346,9 +1377,9 @@ function drawHUD(t){
   for(const it of items){
     const inf=ITEM_INFO[it.type];if(it.got||!inf||(!guide()&&!(USE_ITEMS[it.type]||it.type==='doll'||it.type==='juzu')))continue;
     const d=dist(P,it);if(d>P.lightR*.95||d<14||!hasLOS(P.x,P.y,it.x,it.y))continue;
-    const x=it.x-cam.x,y=it.y-cam.y-30,a=clamp((P.lightR*.95-d)/60,0,1);
+    let x=it.x-cam.x;const y=it.y-cam.y-30,a=clamp((P.lightR*.95-d)/60,0,1);
     const sub=it.type==='ito'&&P.ito>=ITO_MAX?`もう持てない（最大${ITO_MAX}）`:inf[1];
-    ctx.textAlign='center';ctx.font=`bold ${fz(14)}px ${F}`;const w=Math.max(ctx.measureText(inf[0]).width,(ctx.font=`${fz(12)}px ${F}`,ctx.measureText(sub).width))+16;
+    ctx.textAlign='center';ctx.font=`bold ${fz(14)}px ${F}`;const w=Math.max(ctx.measureText(inf[0]).width,(ctx.font=`${fz(12)}px ${F}`,ctx.measureText(sub).width))+20;x=clamp(x,w/2+6,VW-w/2-6); // 画面の端で枠が切れないように
     ctx.fillStyle=`rgba(8,6,4,${.7*a})`;ctx.fillRect(x-w/2,y-24,w,34);
     ctx.font=`bold ${fz(14)}px ${F}`;ctx.fillStyle=it.type==='ito'?`rgba(255,120,110,${a})`:`rgba(255,225,170,${a})`;ctx.fillText(inf[0],x,y-14);
     ctx.font=`${fz(12)}px ${F}`;ctx.fillStyle=`rgba(225,215,195,${a})`;ctx.fillText(sub,x,y+2);
@@ -1410,7 +1441,6 @@ function drawHUD(t){
   if(TOUCH)ctx.font=`bold ${fz(17)}px ${F}`;
   ctx.fillStyle=TOUCH?'rgba(232,222,200,.9)':'rgba(207,198,176,.6)';if(isPT()&&explored)ctx.fillText(`地下${depth}階`,VW-14,76/UIS+H*MS*mapSc()+30); // 縦：地図のすぐ下（上の段は御札の数に使う）
   else ctx.fillText(isPT()?`地下${depth}階`:depth===1?'地下1階　練習':`地下${depth}階　第${mem.nights+1}夜`,TOUCH?VW-82/UIS:VW-28,30);
-  if(VOL.muted){ctx.fillStyle='rgba(230,90,70,.8)';ctx.fillText(TOUCH?'音なし':'音なし（M）',TOUCH?VW-82/UIS:VW-28,52);}
   {const mb=mapBox();ctx.font=`${fz(18)}px ${F}`;
    const mw=Math.max(0,...msgs.map(m=>ctx.measureText(m.text).width));
    const freeL=ctrlW+20,freeR=mb.x-20,fits=VW/2-mw/2>=freeL&&VW/2+mw/2<=freeR;
