@@ -709,7 +709,7 @@ document.getElementById('ov').addEventListener('click',e=>{
   AU.init();
   if((state==='title'||state==='win')&&locked(mem.depth)){showOverlay('trial');return;} // 製品版にした時だけ効く
   if(state==='title'&&!mem.introSeen&&ovKind!=='intro'){showOverlay('intro');return;} // いちばん最初だけ、物語を見せる
-  if(ovKind==='intro'){mem.introSeen=true;saveMem();}
+  if(ovKind==='intro'){if(performance.now()<introReady)return;mem.introSeen=true;saveMem();} // 最初の物語は、最後の「屋敷へ入る」が出るまで飛ばせない（一度きりなので）
   if(state==='win'&&ovKind==='win'&&winInfo&&winInfo.trail){showOverlay('trail');return;} // 5階ごとに、妹の足取りの場面を挟む
   if(state==='title'&&getRun()){resumeRun();}
   else if(state==='title'||state==='dead'||state==='win'){newNight();}
@@ -830,6 +830,7 @@ function showOverlay(kind){
     <button id="totitle" class="big" style="margin-top:18px">タイトルに戻る</button></div>`;
     document.getElementById('totitle').onclick=()=>{state='title';showOverlay('title');};
   }else if(kind==='intro'){
+    introReady=performance.now()+(STORY_INTRO.length*1.2+1.4)*1000;
     b.innerHTML=`<div class="center story">${trailArt('intro')}${STORY_INTRO.map((l,i)=>`<p style="animation-delay:${i*1.2}s">${l}</p>`).join('')}
     <div class="go" style="animation-delay:${STORY_INTRO.length*1.2}s">― ${TOUCH?'画面を押して':'クリックで'}屋敷へ入る ―</div></div>`;
   }else if(kind==='win'){
@@ -1155,7 +1156,7 @@ function die(reason){
   document.exitPointerLock&&document.exitPointerLock();
   setTimeout(()=>showOverlay('dead'),900);
 }
-let winInfo=null;
+let winInfo=null,introReady=0;
 function winNight(){
   state='win';endNightHabits();
   winInfo={trail:TRAIL[depth]||null,ending:depth===30&&!mem.rescued};
