@@ -328,6 +328,8 @@ const typeAt=(x,y)=>TYPES[tileType[tileOf(x,y)]];
 // ================= 音 =================
 const VOL={v:.8,muted:false};
 try{const s=JSON.parse(localStorage.getItem('himori_vol'));if(s)Object.assign(VOL,s);}catch(e){}
+VOL.muted=false;if(!(VOL.v>.05))VOL.v=.8; // 開いた時はいつも音が出る状態から（前回の消音は持ち越さない）
+try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){} // iPhoneのマナーモードでも音が出るように
 const saveVol=()=>{try{localStorage.setItem('himori_vol',JSON.stringify(VOL));}catch(e){}};
 const AU={
   c:null,
