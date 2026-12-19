@@ -762,10 +762,8 @@ function showOverlay(kind){
     </dl>
     <div class="note">地下1階は練習の階です。化け物は、あなたがよく隠れる場所を覚えます。</div>
   </div>`;
-  const first=!mem.tutDone&&mem.nights===0; // 説明はいちばん最初だけ。あとは「設定」から見られる
   if(kind==='title'){
     b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり</div><div class="tag">妹は、この屋敷の底にいる。</div>
-    ${first?howto+volRow:''}
     ${getRun()?`<div class="go">― 続きから ―</div><div class="small">地下${mem.depth}階の途中から</div><button id="fresh" class="back" style="margin-top:6px">この階を最初から</button>`:'<div class="go">― 始める ―</div>'}
     <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
     <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
