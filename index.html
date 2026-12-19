@@ -883,7 +883,7 @@ function castSeal(){
     hit++;M.stun=SEAL_STUN;M.state='investigate';M.target={x:M.x,y:M.y};M.lookT=1;
   }
   if(hit){
-    P.sealCool=SEAL_CD;if(!tut)P.ito--;flash=.3;AU.bell();AU.zap();
+    P.sealCool=SEAL_CD;if(!tut&&depth!==1)P.ito--; // 練習の階（地下1階）では使っても減らないflash=.3;AU.bell();AU.zap();
     let cx=0,cy=0;pts.forEach(q=>{cx+=q.x;cy+=q.y;});cx/=pts.length;cy/=pts.length;
     seals.push({x:P.x+cx,y:P.y+cy,r:0,max:140,t:0});
     if(tut)tut.sealOK=true;
