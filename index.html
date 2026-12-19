@@ -963,11 +963,11 @@ function update(dt){
       P.doll=0;P.safeT=2;M.stun=3;M.state='investigate';M.target={x:M.x,y:M.y};M.lookT=1;
       const a=Math.atan2(M.y-P.y,M.x-P.x);moveCircle(M,Math.cos(a)*120,Math.sin(a)*120,13);
       AU.sting();shake=.6;redFlash=.8;msg('身代わり人形が、代わりに喰われた',3);break;}
-    if(!tut)return die('喰われた');
-    // 練習中は助かる：化け物をしびれさせて離す
+    if(!tut&&depth!==1)return die('喰われた');
+    // 練習の階（地下1階）では何回触れられても助かる：化け物をしびれさせて離す
     M.stun=3;M.state='investigate';M.target={x:M.x,y:M.y};M.lookT=1;
     const a=Math.atan2(M.y-P.y,M.x-P.x);moveCircle(M,Math.cos(a)*120,Math.sin(a)*120,13);
-    AU.sting();shake=.6;redFlash=.8;msg('これが化け物。触れられたら終わり（練習中なので今回は助かった）',4);
+    AU.sting();shake=.6;redFlash=.8;if(itemMsgCD<=0){msg('これが化け物。練習の階なので助かった。次の階からは、触れられたら終わり',4);itemMsgCD=4;}
   }
 
   for(const it of items){
