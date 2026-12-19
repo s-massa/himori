@@ -22,6 +22,7 @@ body.touch .story p{font-size:16px}
 .story .go{opacity:0;animation:fadeIn 1s forwards}
 .box .go.start{font-size:26px;letter-spacing:.25em;margin:26px 0 10px;padding:6px 0}
 body.touch .box .go.start{font-size:28px}
+.art{display:block;width:min(300px,78vw);height:auto;margin:0 auto 10px;opacity:0;animation:fadeIn 2.4s ease forwards}
 .clue{color:#e9b468;letter-spacing:.2em;font-size:14px;margin-top:14px}
 .tag{color:#a8957a;font-size:15px;letter-spacing:.15em;margin-top:6px}
 @keyframes fadeIn{to{opacity:1}}
@@ -722,6 +723,52 @@ const TRAIL={
   20:['着物の切れ端が落ちていた。','すぐそばに、化け物の足跡。','妹は、まだ逃げている。'],
   25:['草履が片方だけ、転がっていた。','「来ないで」と、妹の声がした。','どうして。'],
 };
+// 妹の足取りの挿絵（手描き風の線画。灯に照らされた一場面）
+function trailArt(d){
+  const ink='#cdb78c',red='#b8202f';
+  const base=(inner)=>`<svg class="art" viewBox="0 0 300 180" xmlns="http://www.w3.org/2000/svg">
+  <defs><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="${d}"/><feDisplacementMap in="SourceGraphic" scale="3.2"/></filter>
+  <radialGradient id="glow" cx="50%" cy="58%" r="55%"><stop offset="0" stop-color="#ffcf8a" stop-opacity=".22"/><stop offset=".55" stop-color="#ff9a40" stop-opacity=".07"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+  <rect width="300" height="180" fill="url(#glow)"/>
+  <g filter="url(#rough)" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${inner}</g></svg>`;
+  if(d===5)return base(`
+    <path d="M20 40 H90 V70 H140 V100 H190 V130 H240 V160 H290" opacity=".7"/>
+    <path d="M20 40 L10 52 M90 70 L80 82 M140 100 L130 112 M190 130 L180 142 M240 160 L230 172" opacity=".35"/>
+    <path d="M60 58 h22 M110 88 h20 M160 118 h20 M210 148 h20" opacity=".25"/>
+    <g stroke="${red}" stroke-width="2.4"><path d="M112 96 q-14 -14 -4 -18 q8 -2 12 14 q4 -16 12 -14 q10 4 -4 18 z" fill="${red}" fill-opacity=".35"/>
+    <path d="M118 94 q-6 10 -16 16 M122 94 q8 8 20 12"/></g>`);
+  if(d===10)return base(`
+    <path d="M10 30 H290 M10 75 H290 M10 120 H290 M10 165 H290" opacity=".25"/>
+    <path d="M60 30 V75 M170 30 V75 M110 75 V120 M230 75 V120 M50 120 V165 M200 120 V165" opacity=".2"/>
+    <g fill="none" stroke="#efe2c4" stroke-width="1.1" font-family="serif" font-size="30" opacity=".9"><text x="78" y="70" transform="rotate(-8 78 70)">た</text><text x="114" y="73" transform="rotate(5 114 70)">す</text><text x="150" y="70" transform="rotate(-3 150 70)">け</text><text x="186" y="73" transform="rotate(9 186 70)">て</text><text x="104" y="118" transform="rotate(6 104 118)">下</text><text x="138" y="121" transform="rotate(-7 138 118)">に</text><text x="172" y="118" transform="rotate(4 172 118)">い</text><text x="206" y="121" transform="rotate(-5 206 118)">る</text></g>
+    <path d="M226 110 l4 4 M232 118 l3 3" stroke="#efe2c4" opacity=".5"/>`);
+  if(d===15)return base(`
+    <ellipse cx="150" cy="150" rx="120" ry="18" opacity=".35"/>
+    <path d="M60 150 Q150 60 240 150" opacity=".15"/>
+    <path d="M150 20 V78" stroke="${red}" stroke-width="2"/>
+    <path d="M138 84 q12 -14 24 0 q4 18 -12 22 q-16 -4 -12 -22 z" fill="${ink}" fill-opacity=".25"/>
+    <path d="M140 98 h20 M150 106 v4"/>
+    <g opacity=".5"><path d="M110 70 q-10 20 0 40 M98 62 q-16 28 0 56"/><path d="M190 70 q10 20 0 40 M202 62 q16 28 0 56"/></g>
+    <g opacity=".25"><path d="M84 54 q-22 36 0 72"/><path d="M216 54 q22 36 0 72"/></g>`);
+  if(d===20)return base(`
+    <path d="M40 120 l30 -26 l40 6 l12 -20 l30 10 l-6 26 l18 14 l-36 16 l-24 -10 l-26 14 z" fill="${ink}" fill-opacity=".12"/>
+    <g opacity=".55"><path d="M60 112 l12 -10 l12 10 l-12 10 z M88 108 l12 -10 l12 10 l-12 10 z M112 120 l12 -10 l12 10 l-12 10 z M82 128 l12 -10 l12 10 l-12 10 z"/>
+    <path d="M72 102 v20 M100 98 v20 M124 110 v20 M94 118 v20"/></g>
+    <path d="M60 140 l-6 10 M66 142 l-2 12 M48 132 l-10 6" opacity=".5"/>
+    <g stroke="#8a2a22" stroke-width="2"><path d="M190 128 l-10 -14 M196 126 l-2 -17 M202 128 l6 -14"/><path d="M228 98 l-10 -14 M234 96 l-2 -17 M240 98 l6 -14"/><path d="M262 70 l-10 -14 M268 68 l-2 -17 M274 70 l6 -14"/></g>`);
+  if(d===25)return base(`
+    <path d="M20 150 H280" opacity=".3"/>
+    <g transform="rotate(-18 120 130)"><ellipse cx="120" cy="130" rx="44" ry="17" fill="${ink}" fill-opacity=".15"/><ellipse cx="120" cy="130" rx="36" ry="11" opacity=".4"/>
+    <path d="M90 130 Q110 104 150 122 M90 130 Q112 150 150 138" stroke="${red}" stroke-width="2.6"/><circle cx="90" cy="130" r="2.5" fill="${red}" stroke="${red}"/></g>
+    <g opacity=".28"><path d="M236 150 v-36 q0 -10 8 -10 q8 0 8 10 v36"/><circle cx="244" cy="94" r="7"/><path d="M236 70 q8 -6 16 0" /></g>`);
+  if(d===30)return base(`
+    <path d="M20 160 H280" opacity=".3"/>
+    <g><circle cx="118" cy="62" r="11"/><path d="M106 160 V96 q0 -20 12 -20 q12 0 12 20 V160"/><path d="M130 100 L150 118"/></g>
+    <g><circle cx="180" cy="84" r="8"/><path d="M170 160 V112 q0 -14 10 -14 q10 0 10 14 V160"/><path d="M172 116 L152 120"/><path d="M174 78 q6 -6 12 0" stroke="${red}" stroke-width="2"/></g>
+    <circle cx="151" cy="119" r="3" fill="#ffcf8a" stroke="#ffcf8a"/>
+    <path d="M60 160 q90 -20 180 0" opacity=".15"/>`);
+  return '';
+}
 const STORY_INTRO=['あの夜、妹が地下へ連れていかれた。','この屋敷は、生きている。<br>妹を隠すため、<br>入るたびに部屋を組み替える。','階段には、封印の御札。<br>剥がせば、道は開く。<br>閉じ込められたものも、目を覚ます。','それでも、行く。<br>灯を持って。'];
 const STORY_END=['最後の封印の向こうに、妹がいた。','名前を呼ぶと、<br>妹は、ゆっくり目を開けた。','手を取ると、温かかった。','妹は、さらに下を見て言った。<br>「まだ、みんないるの」'];
 const STORY_AFTER=['下から、知らない子どもの声がする。','妹が、暗がりの奥を指さした。','「みんな」は、まだ下にいる。','御札の裏に、名前がいくつもあった。'];
@@ -821,7 +868,7 @@ function showOverlay(kind){
   }else if(kind==='win'){
     const W_=winInfo||{},end=W_.ending,anim=(arr,d)=>arr.map((l,i)=>`<p style="animation-delay:${i*d}s">${l}</p>`).join('');
     let body,storyCls=true;
-    if(end)body=anim(STORY_END,1.4);
+    if(end)body=trailArt(30)+anim(STORY_END,1.4);
     else if(mem.rescued&&depth%5===0)body=`<p>${STORY_AFTER[(depth/5)%STORY_AFTER.length]}</p>`;
     else{body=`<div>${WHISPER[depth%WHISPER.length]}</div>`;storyCls=false;}
     b.innerHTML=`<div class="center${storyCls?' story':''}"><h1 style="font-size:${end?36:44}px">${end?'妹を助けた':`地下${mem.depth}階へ`}</h1>
@@ -830,7 +877,7 @@ function showOverlay(kind){
     <div class="go">― ${end?'妹と、さらに下へ':W_.trail?'先へ進む':(TOUCH?'画面を押して':'クリックで')+'降りる'} ―</div></div>`;
   }else if(kind==='trail'){ // 階を抜けたあとの、妹の足取りの場面
     const tr=(winInfo&&winInfo.trail)||[];
-    b.innerHTML=`<div class="center story"><div class="clue">妹の足取り</div>${tr.map((l,i)=>`<p style="animation-delay:${.4+i*1.3}s">${l}</p>`).join('')}
+    b.innerHTML=`<div class="center story">${trailArt(mem.depth-1)}<div class="clue">妹の足取り</div>${tr.map((l,i)=>`<p style="animation-delay:${.4+i*1.3}s">${l}</p>`).join('')}
     <div class="go" style="animation-delay:${.4+tr.length*1.3}s">― 地下${mem.depth}階へ降りる ―</div></div>`;
   }
   document.getElementById('ov').classList.remove('hide');document.body.classList.remove('playing');
