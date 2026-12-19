@@ -158,7 +158,8 @@ function bfsDist(s){
 const SPECIALS=['curve','hall','maze','well','flicker'];
 const SPECIAL_MSG={curve:'この階は、道が曲がりくねっている。',hall:'広い。隠れる場所が、少ない。',maze:'迷路になっている。',well:'丸い部屋が、いくつも続いている。',flicker:'すきま風が吹いている。灯が、揺れる。'};
 let SPECIAL=null;
-function specialOf(d){for(let f=7,i=0;f<=d;f+=4,i++){const g=f%5===0?f+1:f;if(g===d)return i<5?SPECIALS[i]:SPECIALS[(mulberry32(i*977+13)()*5)|0];}return null;}
+const SPECIAL_ON=false; // 特殊な階は本人の判断でやめた（12/20）。仕組みだけ残す
+function specialOf(d){if(!SPECIAL_ON)return null;for(let f=7,i=0;f<=d;f+=4,i++){const g=f%5===0?f+1:f;if(g===d)return i<5?SPECIALS[i]:SPECIALS[(mulberry32(i*977+13)()*5)|0];}return null;}
 function generate(seed,depth){
   const r=mulberry32(seed);
   const ri=(a,b)=>a+((r()*(b-a+1))|0);
