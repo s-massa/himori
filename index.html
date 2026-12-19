@@ -905,7 +905,8 @@ function useItem(){
 }
 // ================= 囲む =================
 // 右ボタンで描いた線（どんな形でもいい）で化け物を囲めば、しびれる。線の端と端は自動でつなぐ。
-function inPoly(x,y,pts){let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
+// 囲いの内側か（二重・三重に囲んでも内側になるよう、回った数で判定する）
+function inPoly(x,y,pts){let w=0;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[j],b=pts[i];const cr=(b.x-a.x)*(y-a.y)-(x-a.x)*(b.y-a.y);if(a.y<=y){if(b.y>y&&cr>0)w++;}else if(b.y<=y&&cr<0)w--;}return w!==0;}
 function castSeal(){
   const pts=penPts;
   if(tut)tut.seals++;
