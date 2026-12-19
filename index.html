@@ -154,6 +154,11 @@ function bfsDist(s){
   return d;
 }
 
+// 特殊な階：7階から4階ごと（5の倍数の階＝妹の足取りの階は避けて1つ後ろへ）。最初の5回は決まった順、そのあとはランダム
+const SPECIALS=['curve','hall','maze','well','flicker'];
+const SPECIAL_MSG={curve:'この階は、道が曲がりくねっている。',hall:'広い。隠れる場所が、少ない。',maze:'迷路になっている。',well:'丸い部屋が、いくつも続いている。',flicker:'すきま風が吹いている。灯が、揺れる。'};
+let SPECIAL=null;
+function specialOf(d){for(let f=7,i=0;f<=d;f+=4,i++){const g=f%5===0?f+1:f;if(g===d)return i<5?SPECIALS[i]:SPECIALS[(mulberry32(i*977+13)()*5)|0];}return null;}
 function generate(seed,depth){
   const r=mulberry32(seed);
   const ri=(a,b)=>a+((r()*(b-a+1))|0);
@@ -161,21 +166,50 @@ function generate(seed,depth){
   W=Math.min(72,Math.round(27+(depth-1)*3.2));H=Math.min(48,Math.round(17+(depth-1)*2.2)); // 15階で72x48
   // 15階より下は、5階ごとに少しずつ広げる（35階で最大88x59。化け物が増えても詰まりすぎないように）
   if(depth>15){const st=Math.min(4,Math.floor((depth-15)/5));W=72+st*4;H=48+Math.round(st*2.75);}
+  const SP=SPECIAL=specialOf(depth);
+  if(SP==='maze'){W=(Math.round(W*.62)|1);H=(Math.round(H*.62)|1);} // 迷路は長くなるので狭く
   grid=new Uint8Array(W*H).fill(1);
   rooms=[];
+  const carve=(x,y)=>{if(x>0&&y>0&&x<W-1&&y<H-1)grid[y*W+x]=0;};
+  const disc=(x,y,rad)=>{for(let yy=Math.floor(y-rad);yy<=Math.ceil(y+rad);yy++)for(let xx=Math.floor(x-rad);xx<=Math.ceil(x+rad);xx++)if((xx-x)**2+(yy-y)**2<=rad*rad+.3)carve(xx,yy);};
+  // 曲がった通路（2次曲線）
+  const curvy=(a,b,rad)=>{const dx=b.cx-a.cx,dy=b.cy-a.cy,len=Math.hypot(dx,dy)||1,off=(r()-.5)*len*.9,qx=(a.cx+b.cx)/2-dy/len*off,qy=(a.cy+b.cy)/2+dx/len*off,n=Math.ceil(len*4);
+    for(let i=0;i<=n;i++){const t=i/n,u=1-t;disc(u*u*a.cx+2*u*t*qx+t*t*b.cx,u*u*a.cy+2*u*t*qy+t*t*b.cy,rad);}};
+  if(SP==='hall'){ // 大広間：壁がほとんどなく、柱が並ぶ
+    for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++)carve(x,y);
+    for(let y=5;y<H-4;y+=5)for(let x=5;x<W-4;x+=5){if(r()<.8){const px=x+ri(-1,1),py=y+ri(-1,1);grid[py*W+px]=1;if(r()<.5)grid[py*W+px+1]=1;if(r()<.4)grid[(py+1)*W+px]=1;}}
+    const nScr=3+Math.floor(depth/4); // 屏風のような短い壁
+    for(let k=0;k<nScr;k++){const x=ri(4,W-8),y=ri(4,H-8),len=ri(3,5),hz=r()<.5;for(let i=0;i<len;i++)grid[(y+(hz?0:i))*W+x+(hz?i:0)]=1;}
+    for(let y=3;y+7<H-2;y+=8)for(let x=3;x+9<W-2;x+=10){const o={x,y,w:9,h:7,cx:x+4,cy:y+3};carve(o.cx,o.cy);rooms.push(o);}
+  }else if(SP==='maze'){ // 迷路：細い通路だけ。ところどころ小部屋
+    const cw=(W-1)>>1,ch=(H-1)>>1,seen=new Uint8Array(cw*ch),st=[[ri(0,cw-1),ri(0,ch-1)]];
+    seen[st[0][1]*cw+st[0][0]]=1;carve(st[0][0]*2+1,st[0][1]*2+1);
+    while(st.length){const [cx,cy]=st[st.length-1],nb=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[cx+dx,cy+dy,dx,dy]).filter(([x,y])=>x>=0&&y>=0&&x<cw&&y<ch&&!seen[y*cw+x]);
+      if(!nb.length){st.pop();continue;}const [nx,ny,dx,dy]=nb[ri(0,nb.length-1)];seen[ny*cw+nx]=1;carve(cx*2+1+dx,cy*2+1+dy);carve(nx*2+1,ny*2+1);st.push([nx,ny]);}
+    const extra=Math.round(cw*ch*.07); // 行き止まりだらけにならないよう、少し壁を抜く
+    for(let k=0;k<extra;k++){const x=ri(1,W-2),y=ri(1,H-2);if((x+y)%2===1)carve(x,y);}
+    const nR=7+Math.floor(depth/5);
+    for(let k=0,tries=0;k<nR&&tries<300;tries++){const cx=ri(1,cw-2)*2+1,cy=ri(1,ch-2)*2+1,o={x:cx-1,y:cy-1,w:3,h:3,cx,cy};if(rooms.some(q=>Math.abs(q.cx-cx)<6&&Math.abs(q.cy-cy)<6))continue;for(let y=o.y;y<o.y+3;y++)for(let x=o.x;x<o.x+3;x++)carve(x,y);rooms.push(o);k++;}
+  }else{
+  const well=SP==='well';
+
   const want=depth>15?Math.round(20*W*H/(72*48)):Math.min(20,4+Math.round(depth*1.3)); // 広げた分だけ部屋も増やす（廊下ばかりにならないように）
-  for(let tries=0;tries<600&&rooms.length<want;tries++){
-    const w=ri(4,Math.min(10,5+depth)),h=ri(4,Math.min(8,4+depth));
+  const want2=SP==='curve'?Math.round(want*.5):SP==='well'?Math.round(want*.6):want; // 曲がった通路・丸い部屋が見えるよう、部屋は少なめ
+  for(let tries=0;tries<600&&rooms.length<want2;tries++){
+    let w=ri(4,Math.min(10,5+depth)),h=ri(4,Math.min(8,4+depth));
+    if(SP==='curve'){w=ri(4,6);h=ri(4,5);}else if(well){w=h=ri(3,5)*2+1;}
     const x=ri(1,W-w-2),y=ri(1,H-h-2);
     if(rooms.some(o=>x<o.x+o.w+2&&x+w+2>o.x&&y<o.y+o.h+2&&y+h+2>o.y))continue;
     rooms.push({x,y,w,h,cx:x+(w>>1),cy:y+(h>>1)});
   }
-  const carve=(x,y)=>{if(x>0&&y>0&&x<W-1&&y<H-1)grid[y*W+x]=0;};
-  rooms.forEach(o=>{for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++)carve(x,y);});
+  if(well)rooms.forEach(o=>{o.rad=Math.max(2,(Math.min(o.w,o.h)-1)/2);disc(o.cx,o.cy,o.rad);}); // 井戸の底：丸い部屋
+  else rooms.forEach(o=>{for(let y=o.y;y<o.y+o.h;y++)for(let x=o.x;x<o.x+o.w;x++)carve(x,y);});
   const corridor=(a,b)=>{
     const wide=r()<.22;
     const hline=(x1,x2,y)=>{for(let x=Math.min(x1,x2);x<=Math.max(x1,x2);x++){carve(x,y);if(wide)carve(x,y+1);}};
     const vline=(y1,y2,x)=>{for(let y=Math.min(y1,y2);y<=Math.max(y1,y2);y++){carve(x,y);if(wide)carve(x+1,y);}};
+    if(SP==='curve'){curvy(a,b,wide?1.1:.75);return;} // 曲がりくねった階
+    if(well){curvy(a,b,.8);return;}
     if(r()<.5){hline(a.cx,b.cx,a.cy);vline(a.cy,b.cy,b.cx);}else{vline(a.cy,b.cy,a.cx);hline(a.cx,b.cx,b.cy);}
   };
   // 最小全域木でつなぐ
@@ -190,7 +224,7 @@ function generate(seed,depth){
   for(let k=0;k<loops;k++){const a=rooms[ri(0,rooms.length-1)],b=rooms[ri(0,rooms.length-1)];if(a!==b)corridor(a,b);}
   // 大きい部屋に柱（隠れる角ができる）
   rooms.forEach(o=>{
-    if(o.w<7||o.h<6)return;
+    if(well||o.w<7||o.h<6)return;
     const n=ri(1,3);
     for(let k=0;k<n;k++){
       const px=ri(o.x+2,o.x+o.w-3),py=ri(o.y+2,o.y+o.h-3);
@@ -198,6 +232,7 @@ function generate(seed,depth){
       grid[py*W+px]=1;if(r()<.4&&px+1<o.x+o.w-2&&px+1!==o.cx)grid[py*W+px+1]=1;
     }
   });
+  } // 普通の階・曲がりくねった階・井戸の底
   // 床と種類
   floorTiles=[];tileType=new Uint8Array(W*H);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -238,7 +273,7 @@ function generate(seed,depth){
    const nSp=depth>=26?3:depth>=16?2:depth>=6?1:0;
    for(let k=0;k<nSp&&pool.length;k++){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:pool[ri(0,pool.length-1)],t:roomTile(rooms[o.i])});}}
   // 化け物：入口から遠い部屋
-  const nMon=monCount(depth);
+  const nMon=SP==='maze'?(depth>=26?2:1):monCount(depth); // 迷路は化け物が少ない（そのかわり逃げ道も少ない）
   monTiles=[];
   const farRooms=reachRooms.slice(0,Math.max(nMon+1,Math.ceil(reachRooms.length/2)));
   for(let k=0;k<nMon;k++){
@@ -546,6 +581,8 @@ function newNight(seed){
   nightSeed=seed!==undefined?seed:(Date.now()^(mem.nights*2654435761))>>>0;
   generate(nightSeed,depth);
   buildWorld(nightSeed);
+  flk=0;flkNext=rand(3,6);
+  if(SPECIAL)setTimeout(()=>{if(state==='play'&&SPECIAL)msg(SPECIAL_MSG[SPECIAL],4);},1600); // 特殊な階に入った時の一言
   heat=new Float32Array(W*H);
   explored=new Uint8Array(W*H);mapDirty=true;
   const s=tc(startTile);
@@ -975,6 +1012,9 @@ function update(dt){
   if(P.life>0&&P.life<15&&!P.lowWarned){P.lowWarned=true;msg('蝋燭が残りわずか。蝋燭を探せ',3.5);}
   if(P.life>=15)P.lowWarned=false;
   if(oilT>0&&!P.cover){target*=1.35;}
+  if(SPECIAL==='flicker'&&!P.cover&&P.life>0){ // すきま風：時々、灯がふっと小さくなる
+    flkNext-=dt;if(flkNext<=0){flk=rand(.5,1.2);flkNext=rand(3,7);AU.tone(90,1.1,.05,'sine');}
+    if(flk>0){flk-=dt;target*=.38+.12*Math.sin(performance.now()/45);}}
   if(igniteT>0){igniteT-=dt;const k=1-Math.max(0,igniteT)/IGNITE;target*=k<.12?k*.6:Math.pow(k,1.4);} // ともしたばかりの灯は、ゆっくり大きくなる
   if(flash>0){target+=260*flash/.35;flash-=dt;}
   P.lightR=lerp(P.lightR,target,Math.min(1,dt*(target<P.lightR?9:3)));
@@ -1164,7 +1204,7 @@ function die(reason){
   document.exitPointerLock&&document.exitPointerLock();
   setTimeout(()=>showOverlay('dead'),900);
 }
-let winInfo=null,introReady=0,igniteT=0;const IGNITE=2.2;
+let winInfo=null,introReady=0,igniteT=0,flk=0,flkNext=4;const IGNITE=2.2;
 function winNight(){
   state='win';endNightHabits();
   winInfo={trail:TRAIL[depth]||null,ending:depth===30&&!mem.rescued};
