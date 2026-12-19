@@ -156,9 +156,11 @@ function generate(seed,depth){
   const ri=(a,b)=>a+((r()*(b-a+1))|0);
   // 地下1階は小さく、階が進むほど広く（地下10階で最大）
   W=Math.min(72,22+depth*5);H=Math.min(48,Math.round(14+depth*3.4));
+  // 10階より下は、5階ごとに少しずつ広げる（30階で最大＝10階の約1.5倍。化け物が増えても詰まりすぎないように）
+  if(depth>10){const st=Math.min(4,Math.floor((depth-10)/5));W=72+st*4;H=48+Math.round(st*2.75);}
   grid=new Uint8Array(W*H).fill(1);
   rooms=[];
-  const want=Math.min(20,4+depth*2);
+  const want=depth>10?Math.round(20*W*H/(72*48)):Math.min(20,4+depth*2); // 広げた分だけ部屋も増やす（廊下ばかりにならないように）
   for(let tries=0;tries<600&&rooms.length<want;tries++){
     const w=ri(4,Math.min(10,5+depth)),h=ri(4,Math.min(8,4+depth));
     const x=ri(1,W-w-2),y=ri(1,H-h-2);
