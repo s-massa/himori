@@ -530,9 +530,10 @@ function updateTut(dt){
   }
 }
 
-function newNight(){
+function newNight(seed){
   depth=mem.depth||1;mem.depth=depth;saveMem(); // 今遊んでいる階を保存（やられたらこの階から）
-  nightSeed=(Date.now()^(mem.nights*2654435761))>>>0;
+  if(seed===undefined)clearRun(); // 新しく始める時は、途中の保存を消す
+  nightSeed=seed!==undefined?seed:(Date.now()^(mem.nights*2654435761))>>>0;
   generate(nightSeed,depth);
   buildWorld(nightSeed);
   heat=new Float32Array(W*H);
@@ -560,6 +561,27 @@ function newNight(){
   if(th.v>=3)setTimeout(()=>msg(`……それは、あなたが「${TYPE_JA[th.k]}」に隠れる癖を知っている`,5),1800);
 }
 
+// ===== 途中から続ける：遊んでいる途中の状態を保存する（一時停止・アプリを閉じた時・5秒ごと）=====
+const RUNKEY='himori_run_v1';let autosaveT=0;
+function saveRun(){
+  if(!P||tut||!(state==='play'||state==='pause'))return; // 練習中は保存しない
+  try{let ex='';for(let i=0;i<explored.length;i++)ex+=explored[i]?'1':'0';
+    localStorage.setItem(RUNKEY,JSON.stringify({v:1,depth,seed:nightSeed,
+      P:{x:P.x,y:P.y,tal:P.tal,ito:P.ito,item:P.item,doll:P.doll,hold:P.hold,life:P.life,san:P.san,dirX:P.dirX,dirY:P.dirY},
+      mons:mons.map(m=>({x:m.x,y:m.y,stun:m.stun})),got:items.map(i=>i.got),ex,tTotal,monKnown,incenseT,oilT}));}catch(e){}
+}
+function clearRun(){try{localStorage.removeItem(RUNKEY);}catch(e){}}
+function getRun(){try{const r=JSON.parse(localStorage.getItem(RUNKEY)||'null');return r&&r.v===1&&r.depth===mem.depth?r:null;}catch(e){return null;}}
+function resumeRun(){
+  const r=getRun();if(!r){newNight();return;}
+  newNight(r.seed);
+  Object.assign(P,r.P);
+  r.mons.forEach((m,i)=>{if(mons[i]){mons[i].x=m.x;mons[i].y=m.y;mons[i].stun=m.stun||0;}});
+  r.got.forEach((g,i)=>{if(items[i])items[i].got=g;});
+  for(let i=0;i<explored.length&&i<r.ex.length;i++)explored[i]=r.ex[i]==='1'?1:0;mapDirty=true;
+  tTotal=r.tTotal||0;monKnown=!!r.monKnown;incenseT=r.incenseT||0;oilT=r.oilT||0;
+  tut=null;cam={x:P.x-VW/2,y:P.y-camOffY()};msgs=[];msg(`続きから　―　地下${depth}階`,3);
+}
 const guide=()=>depth===1&&!!tut; // 説明を出すのは練習の間だけ（練習が終わったら出さない） // 説明を出すのは練習の階（地下1階）だけ
 function msg(text,dur=3){if(!msgs)return;msgs.push({text,t:0,dur});if(msgs.length>4)msgs.shift();}
 
@@ -650,7 +672,7 @@ const lightUp=e=>{e.preventDefault();leftDown=false;};
 bL.addEventListener('touchend',lightUp);bL.addEventListener('touchcancel',lightUp);
 bPz.addEventListener('touchstart',e=>{e.preventDefault();pauseGame();},{passive:false});
 const bI=document.getElementById('b-item');bI.addEventListener('touchstart',e=>{e.preventDefault();setTouch();AU.init();useItem();},{passive:false});
-const pauseGame=()=>{if(state==='play'){state='pause';leftDown=false;drawing=false;drawArmed=false;drT=null;mvT=null;showOverlay('pause');}};
+const pauseGame=()=>{if(state==='play'){state='pause';saveRun();leftDown=false;drawing=false;drawArmed=false;drT=null;mvT=null;showOverlay('pause');}};
 addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();if(e.repeat)return;
     if(state==='play')pauseGame();else if(state==='pause'){state='play';hideOverlay();}
@@ -660,6 +682,8 @@ addEventListener('keydown',e=>{
   if(e.key==='m'||e.key==='M'){VOL.muted=!VOL.muted;saveVol();AU.setVolume();msg(VOL.muted?'音を消した（Mで戻す）':'音を出した',1.5);}
 });
 addEventListener('blur',pauseGame);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseGame();saveRun();}});
+addEventListener('pagehide',saveRun);
 document.addEventListener('input',e=>{
   if(e.target.id!=='vol')return;
   AU.init();VOL.v=e.target.value/100;VOL.muted=false;saveVol();AU.setVolume();syncMute();
@@ -673,7 +697,8 @@ document.getElementById('ov').addEventListener('click',e=>{
   if((state==='title'||state==='win')&&locked(mem.depth)){showOverlay('trial');return;} // 製品版にした時だけ効く
   if(state==='title'&&!mem.introSeen&&ovKind!=='intro'){showOverlay('intro');return;} // いちばん最初だけ、物語を見せる
   if(ovKind==='intro'){mem.introSeen=true;saveMem();}
-  if(state==='title'||state==='dead'||state==='win'){newNight();}
+  if(state==='title'&&getRun()){resumeRun();}
+  else if(state==='title'||state==='dead'||state==='win'){newNight();}
   state='play';hideOverlay();
 });
 
@@ -741,10 +766,11 @@ function showOverlay(kind){
   if(kind==='title'){
     b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり</div><div class="tag">妹は、この屋敷の底にいる。</div>
     ${first?howto+volRow:''}
-    <div class="go">― 始める ―</div>
+    ${getRun()?`<div class="go">― 続きから ―</div><div class="small">地下${mem.depth}階の途中から</div><button id="fresh" class="back" style="margin-top:6px">この階を最初から</button>`:'<div class="go">― 始める ―</div>'}
     <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
     <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
     document.getElementById('opt').onclick=()=>showOverlay('options');
+    const fr=document.getElementById('fresh');if(fr)fr.onclick=()=>{AU.init();clearRun();newNight();state='play';hideOverlay();};
   }else if(kind==='options'){
     b.innerHTML=`<div class="center"><h1 style="font-size:34px;letter-spacing:.3em">設定</h1>
     <div class="menu">
@@ -756,7 +782,7 @@ function showOverlay(kind){
     </div>`;
     document.getElementById('o-howto').onclick=()=>showOverlay('howto');
     document.getElementById('o-tut').onclick=e=>{mem.tutDone=false;mem.depth=1;saveMem();e.target.textContent='次は練習から始まります（地下1階）';};
-    document.getElementById('wipe').onclick=e=>{if(e.target.dataset.ok){try{localStorage.removeItem(MEMKEY);}catch(_){}mem=freshMem();showOverlay('options');}else{e.target.dataset.ok=1;e.target.textContent='本当に消す？（もう一度押す）';}};
+    document.getElementById('wipe').onclick=e=>{if(e.target.dataset.ok){try{localStorage.removeItem(MEMKEY);}catch(_){}clearRun();mem=freshMem();showOverlay('options');}else{e.target.dataset.ok=1;e.target.textContent='本当に消す？（もう一度押す）';}};
     document.getElementById('o-back').onclick=()=>showOverlay('title');
   }else if(kind==='howto'){
     b.innerHTML=`<h1 style="font-size:30px;letter-spacing:.3em">遊び方</h1>${howto}<div class="center"><button id="o-back" class="back">戻る</button></div>`;
@@ -766,8 +792,8 @@ function showOverlay(kind){
     ${volRow}
     <div class="go">― ${TOUCH?'画面を押して戻る':'クリックかスペースで戻る'} ―</div>
     <button id="totitle" style="margin-top:18px">タイトルに戻る</button>
-    <div class="small" style="font-size:12px;color:#8a7f6a">今の階は最初からやり直しになります</div></div>`;
-    document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
+    <div class="small" style="font-size:12px;color:#8a7f6a">${tut?'練習の途中は保存されません':'タイトルの「続きから」で、この場所から続けられます'}</div></div>`;
+    document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveRun();saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
     <div class="sub">地下${depth}階　／　封印 ${P.tal}/${TAL}　／　${Math.floor(tTotal)}秒</div>
@@ -866,6 +892,7 @@ function castSeal(){
 // ================= 更新 =================
 function nearestMon(){let b=null,bd=1e9;for(const m of mons){const d=dist(P,m);if(d<bd){bd=d;b=m;}}return{m:b,d:bd};}
 function update(dt){
+  autosaveT+=dt;if(autosaveT>5){autosaveT=0;saveRun();}
   tTotal+=dt;
   const nm=nearestMon();
   const anyChase=mons.some(m=>m.state==='chase');
@@ -1094,13 +1121,13 @@ function die(reason){
   deathReason=reason;state='dead';AU.death();
   mem.habits[typeAt(P.x,P.y)]+=1.5;
   endNightHabits();
-  mem.nights++;saveMem(); // 階は変えない＝やられたら同じ階から再開
+  mem.nights++;saveMem();clearRun(); // 階は変えない＝やられたら同じ階から再開
   document.exitPointerLock&&document.exitPointerLock();
   setTimeout(()=>showOverlay('dead'),900);
 }
 function winNight(){
   state='win';endNightHabits();
-  mem.nights++;mem.depth=depth+1;mem.best=Math.max(mem.best,mem.depth);saveMem();AU.bell();
+  mem.nights++;mem.depth=depth+1;mem.best=Math.max(mem.best,mem.depth);saveMem();clearRun();AU.bell();
   document.exitPointerLock&&document.exitPointerLock();
   setTimeout(()=>showOverlay(locked(mem.depth)?'trial':'win'),600);
 }
@@ -1510,7 +1537,7 @@ function loop(now){
   render(dt);
   requestAnimationFrame(loop);
 }
-newNight();state='title';showOverlay('title');
+newNight(12345);state='title';showOverlay('title'); // 起動時は保存を消さない（タイトルの背景用に屋敷を作るだけ）
 requestAnimationFrame(loop);
 // 確認用
 window.__himori={get P(){return P},get mons(){return mons},get info(){return{W,H,rooms:rooms.length,items:items.map(i=>i.type),mons:mons.length,depth}},start(){AU.init();newNight();state='play';hideOverlay();},aim(x,y){mouseX=x;mouseY=y;},setDepth(d){mem.depth=d;}};
