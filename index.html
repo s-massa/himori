@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>灯守（ひもり）</title>
-<meta name="claude:search" content="マウスで遊ぶ見下ろし型のアクションホラーゲーム。暗い屋敷をろうそくの灯で進み、御札を3枚集めて出口の階段から地下へ降りていく。右ボタンで線を描いて化け物を囲むとしびれ、左ボタンで灯を小さくすると身を守れる。階ごとに屋敷の形が変わり、地下へ行くほど広くなる。">
+<meta name="claude:search" content="マウスで遊ぶ見下ろし型のアクションホラーゲーム。暗い屋敷をろうそくの灯で進み、屋敷に貼られた封印の御札を剥がして、封じられた階段から地下へ降りていく。右ボタンで線を描いて化け物を囲むとしびれ、左ボタンで灯を小さくすると身を守れる。階ごとに屋敷の形が変わり、地下へ行くほど広くなる。">
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Yu Mincho","YuMincho","Hiragino Mincho ProN","MS PMincho",serif;color:#cfc6b0;user-select:none}
 canvas{display:block;cursor:none;touch-action:none}
@@ -487,7 +487,7 @@ const TUT=[
   {title:'走る',text:'カーソルを遠くに置くと走ります。速いけれど、足音（白い波）が広がり、届いた化け物に気づかれます。',goal:'カーソルを遠くに置いて走る'},
   {title:'灯を小さくする',text:'左ボタンを押している間、灯が小さくなります。その間は化け物に襲われず、近くの化け物は遠くへ離れていきます。灯を戻すと、化け物はあなたのいた場所へ戻ってくるので、その前に移動しましょう。ただし動けず、左上の「灯を絞る」ゲージが減ります（離すと戻る）。',goal:'左ボタンを2秒押し続ける'},
   {title:'囲んでしびれさせる',text:'右ボタンを押したまま線を描くと、描いている間は化け物が止まります。化け物をぐるっと囲んで離すと、しびれて6秒動けなくなります。形は自由です。囲むには「赤い糸」が1本要ります（屋敷で拾える。練習では減りません）。',goal:'目の前の人形を、右ボタンで囲む'},
-  {title:'目的',text:'屋敷のどこかにある「御札」を3枚集め、出口の「下り階段」へ。矢印はありません。右下の地図を見ながら、自分で探してください。化け物が近づくと、鐘と息づかいが聞こえ、上の「気配」が赤くなります。触れられたら終わりです。',goal:'左クリックで始める'}
+  {title:'目的',text:'下り階段は封印されています。屋敷のあちこちに貼られた「封印の御札」を3枚剥がすと封印が解けます。それから階段へ。矢印はありません。右下の地図を見ながら、自分で探してください。化け物が近づくと、鐘と息づかいが聞こえ、上の「気配」が赤くなります。触れられたら終わりです。',goal:'左クリックで始める'}
 ];
 // スマホ（指）で遊ぶ時の練習の文
 const TUT_TOUCH=[ // スマホは画面が狭いので短く
@@ -495,7 +495,7 @@ const TUT_TOUCH=[ // スマホは画面が狭いので短く
   {text:'大きくずらすと走る。でも足音で化け物に気づかれる。',goal:'走ってみる'},
   {text:'右下の「灯」を押す間、灯が小さくなり襲われない。化け物は離れていく。',goal:'「灯」を2秒押す'},
   {text:'右半分を指でなぞって化け物を囲むと、6秒しびれる。赤い糸を1本使う。',goal:'人形を指で囲む'},
-  {text:'御札を3枚集めて、出口の階段へ。右上は地図。触れられたら終わり。',goal:'画面を押して始める'}
+  {text:'封印の御札を3枚剥がして、階段へ。右上は地図。触れられたら終わり。',goal:'画面を押して始める'}
 ];
 const tutText=i=>TOUCH?TUT_TOUCH[i]:TUT[i];
 function updateTut(dt){
@@ -689,8 +689,8 @@ function showOverlay(kind){
   const volRow=`<div class="volrow">音量<input id="vol" type="range" min="0" max="100" value="${Math.round(VOL.v*100)}"><span id="volv">${Math.round(VOL.v*100)}</span><button id="mute" class="spk"></button></div>`;
   const howto=`<div class="howto">
     <div class="hh">目的</div>
-    <p>屋敷で<span class="k">御札を全部</span>集めて、<span class="k">出口の階段</span>から下の階へ降りる。</p>
-    <p>化け物に触れられたら終わり。下へ行くほど広くなり、化け物も増える。</p>
+    <p>下り階段は封印されている。屋敷に貼られた<span class="k">封印の御札を全部剥がす</span>と封印が解け、<span class="k">階段</span>から下の階へ降りられる。</p>
+    <p>化け物に触れられたら終わり。封印を解くたびに、閉じ込められていたものが増えていく。</p>
     <div class="hh">操作</div>
     <dl>${TOUCH?`
       <dt>画面の左半分</dt><dd>指を置いてずらすと歩く。大きくずらすと走る（足音で気づかれやすい）</dd>
@@ -705,7 +705,7 @@ function showOverlay(kind){
     </dl>
     <div class="hh">道具</div>
     <dl>
-      <dt>御札</dt><dd>全部集めると出口が開く</dd>
+      <dt>封印の御札</dt><dd>全部剥がすと階段の封印が解ける</dd>
       <dt>赤い糸</dt><dd>化け物を囲むのに使う（5本まで）</dd>
       <dt>そのほか</dt><dd>深い階では、鈴・身代わり人形・線香・油・数珠も見つかる</dd>
     </dl>
@@ -744,7 +744,7 @@ function showOverlay(kind){
     document.getElementById('totitle').onclick=()=>{drawing=false;leftDown=false;saveMem();state='title';showOverlay('title');};
   }else if(kind==='dead'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px;color:#c45a4a">${deathReason}</h1>
-    <div class="sub">地下${depth}階　／　御札 ${P.tal}/${TAL}　／　${Math.floor(tTotal)}秒</div>
+    <div class="sub">地下${depth}階　／　封印 ${P.tal}/${TAL}　／　${Math.floor(tTotal)}秒</div>
     <div>地下${depth}階の入口からやり直し。屋敷はまた形を変える。</div>
     
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}もう一度 ―</div></div>`;
@@ -757,7 +757,7 @@ function showOverlay(kind){
   }else if(kind==='win'){
     b.innerHTML=`<div class="center"><h1 style="font-size:44px">地下${mem.depth}階へ</h1>
     <div class="sub">地下${depth}階を抜けた　／　${Math.floor(tTotal)}秒</div>
-    <div>下へ行くほど屋敷は広く、化け物と御札は増える。</div>
+    <div>封印を解くたびに、閉じ込められていたものが出てくる。下へ行くほど封印も化け物も増える。</div>
     
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}降りる ―</div></div>`;
   }
@@ -794,7 +794,7 @@ function moveCircle(o,dx,dy,r){
 // 拾った時：その場に「+」の文字、左上の対応する表示を光らせる
 let pickTexts=[],hud_hl={k:'',t:0};
 function pickFx(it,text,k){pickTexts.push({x:it.x,y:it.y,text,t:0});hud_hl={k,t:1.6};}
-const ITEM_INFO={talisman:['御札','全部集めると出口が開く'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる'],juzu:['数珠','拾うと、この階の化け物の数が分かる']};
+const ITEM_INFO={talisman:['封印の御札','剥がす（全部で階段の封印が解ける）'],candle:['蝋燭','拾うと灯が戻る'],ito:['赤い糸','囲める回数が1増える'],bell:['鈴','投げると鳴り、化け物がそちらへ行く'],doll:['身代わり人形','触れられても1回だけ助かる'],incense:['線香','しばらく地図に化け物が全部出る'],oil:['油','しばらく灯が大きくなる'],juzu:['数珠','拾うと、この階の化け物の数が分かる']};
 const USE_ITEMS={bell:1,incense:1,oil:1},ITEM_KANJI={bell:'鈴',incense:'香',oil:'油'};
 let bell=null,incenseT=0,oilT=0,itemMsgCD=0,monKnown=false;
 // 持っているアイテムを使う（パソコン：Eキーかホイールを押す／スマホ：灯の横のボタン）
@@ -912,7 +912,7 @@ function update(dt){
   for(const it of items){
     if(it.got||dist(P,it)>30)continue;
     it.got=true;
-    if(it.type==='talisman'){P.tal++;AU.chime();msg(P.tal>=TAL?'出口が開いた':guide()?`御札 ${P.tal} / ${TAL}　（${TAL}枚で出口が開く）`:`御札 ${P.tal} / ${TAL}`,2.5);pickFx(it,'御札 +1','tal');}
+    if(it.type==='talisman'){P.tal++;AU.chime();msg(P.tal>=TAL?'階段の封印が解けた':guide()?`封印を剥がした ${P.tal} / ${TAL}　（全部で階段の封印が解ける）`:`封印を剥がした ${P.tal} / ${TAL}`,2.5);pickFx(it,'封印を剥がした','tal');}
     else if(it.type==='candle'){P.life=Math.min(100,P.life+45);AU.chime();msg('蝋燭：灯が戻った',2.2);pickFx(it,'灯 +45','life');}
     else if(it.type==='ito'){if(P.ito>=ITO_MAX){it.got=false;continue;}P.ito++;AU.chime();if(guide())msg(`赤い糸：囲める回数が ${P.ito} 回になった`,2.4);pickFx(it,'囲む +1','ito');}
     else if(USE_ITEMS[it.type]){if(P.item){it.got=false;if(itemMsgCD<=0){msg(`${ITEM_INFO[P.item][0]}を使ってから拾える（持てるのは1つ）`,2);itemMsgCD=3;}continue;}
@@ -1342,8 +1342,8 @@ function drawHUD(t){
   if(guide())ctx.fillText(P.cover?'灯を小さくしている（襲われない）':run?'走る':'静かに歩く',curX+18,curY+1);ctx.globalAlpha=1;
   // 投げている石
   // 目的
-  let obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=TAL?'出口へ':`御札　${P.tal} / ${TAL}`):P.tal>=TAL?'目的　出口の階段へ':`目的　御札を集める　${P.tal} / ${TAL}`;
-  if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=TAL?'目的　出口の階段へ':'目的　御札を集める'):(P.tal>=TAL?'出口へ':''); // 数は御札のマークの右に出す
+  let obj=tut&&tut.step<TUT.length-1?'操作の練習中（化け物に触れられても今回は助かる）':!guide()?(P.tal>=TAL?'階段へ':`封印　${P.tal} / ${TAL}`):P.tal>=TAL?'目的　階段へ（封印が解けた）':`目的　封印の御札を剥がす　${P.tal} / ${TAL}`;
+  if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=TAL?'目的　階段へ（封印が解けた）':'目的　封印の御札を剥がす'):(P.tal>=TAL?'階段へ':''); // 数は御札のマークの右に出す
   if(isPT()){
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
     ctx.shadowColor='#000';ctx.shadowBlur=6;const oy=(P.doll||monKnown||bell||incenseT>0||oilT>0)?170:144;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,oy+i*20));ctx.shadowBlur=0;
@@ -1423,7 +1423,7 @@ function drawHUD(t){
     ctx.textAlign='left';ctx.font=`${fz(12)}px ${F}`;ctx.fillStyle='rgba(207,198,176,.45)';
   }
   ctx.font=`${fz(12)}px ${F}`;const ctrlW=guide()?28+Math.max(...ctrl.map(l=>ctx.measureText(l).width)):0,ctrlTop=guide()?VH-30-(ctrl.length-1)*17-12:VH;
-  ctx.font=`${fz(14)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('御札',28,34);
+  ctx.font=`${fz(14)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('封印',28,34);
   for(let i=0;i<TAL;i++){ctx.fillStyle=i<P.tal?'rgba(233,223,196,.95)':'rgba(255,255,255,.12)';ctx.fillRect(84+i*16,26,9,16);}
   if(TOUCH){ctx.fillStyle='rgba(233,223,196,.9)';ctx.fillText(`${P.tal}/${TAL}`,84+TAL*16+8,34);} // 御札の数はマークの右
   ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('赤い糸',28,60);
