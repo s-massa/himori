@@ -213,7 +213,7 @@ function generate(seed,depth){
   // 御札：互いに離れた部屋
   itemDefs=[];
   const picked=[startTile,exitTile];
-  TAL=talCount(depth);ITO_MAX=Math.min(5,3+Math.floor((depth-1)/5)); // 赤い糸を持てる数：1〜5階は3本、6〜10階は4本、11階から5本
+  TAL=talCount(depth);ITO_MAX=depth>=21?monCount(depth):Math.min(5,3+Math.floor((depth-1)/5)); // 21階からは化け物の数と同じ // 赤い糸を持てる数：1〜5階は3本、6〜10階は4本、11階から5本
   for(let k=0;k<TAL;k++){
     let best=null;
     for(const x of reachRooms){if(used.has(x.i))continue;const c=tc(roomTile(rooms[x.i]));const md=Math.min(...picked.map(p=>dist(tc(p),c)));if(!best||md>best.md)best={i:x.i,md};}
@@ -231,7 +231,7 @@ function generate(seed,depth){
    const nSp=depth>=26?3:depth>=16?2:depth>=6?1:0;
    for(let k=0;k<nSp&&pool.length;k++){const o=reachRooms[ri(0,reachRooms.length-1)];itemDefs.push({type:pool[ri(0,pool.length-1)],t:roomTile(rooms[o.i])});}}
   // 化け物：入口から遠い部屋
-  const nMon=depth<3?1:depth<6?2:Math.min(8,2+Math.floor((depth-1)/5)); // 6階から5階ごとに1体増える（最大8体）
+  const nMon=monCount(depth); // 6階から5階ごとに1体増える（最大8体）
   monTiles=[];
   const farRooms=reachRooms.slice(0,Math.max(nMon+1,Math.ceil(reachRooms.length/2)));
   for(let k=0;k<nMon;k++){
@@ -560,7 +560,7 @@ function newNight(){
   if(th.v>=3)setTimeout(()=>msg(`……それは、あなたが「${TYPE_JA[th.k]}」に隠れる癖を知っている`,5),1800);
 }
 
-const guide=()=>depth===1; // 説明を出すのは練習の階（地下1階）だけ
+const guide=()=>depth===1&&!!tut; // 説明を出すのは練習の間だけ（練習が終わったら出さない） // 説明を出すのは練習の階（地下1階）だけ
 function msg(text,dur=3){if(!msgs)return;msgs.push({text,t:0,dur});if(msgs.length>4)msgs.shift();}
 
 // ================= 入力 =================
@@ -692,6 +692,7 @@ const WHISPER=['下から、妹の声がした気がする。','妹は、もっ�
 function storyFor(d){if(d===30)return['妹',null];if(STORY[d])return STORY[d];if(d>30&&d%5===0)return['',STORY_AFTER[((d-35)/5)%STORY_AFTER.length]];return null;}
 // 御札の枚数：1〜5階は3枚、そこから5階ごとに1枚増える（最大8枚）
 let TAL=3;
+function monCount(d){return d<3?1:d<6?2:Math.min(8,2+Math.floor((d-1)/5));} // 化け物の数：6階から5階ごとに1体増える（最大8体）
 function talCount(d){return Math.min(8,3+Math.floor((d-1)/5));}
 // 無料で遊べるのは5階まで（今は本人だけなので全部開けている。売る時に FREE_ALL を false にする）
 const FREE_UPTO=5;let FREE_ALL=true;
@@ -731,7 +732,7 @@ function showOverlay(kind){
     <div class="hh">道具</div>
     <dl>
       <dt>封印の御札</dt><dd>全部剥がすと階段の封印が解ける</dd>
-      <dt>赤い糸</dt><dd>化け物を囲むのに使う（持てる数は、はじめ3本。深い階で5本まで増える）</dd>
+      <dt>赤い糸</dt><dd>化け物を囲むのに使う（持てる数は、はじめ3本。深い階で増える）</dd>
       <dt>そのほか</dt><dd>深い階では、鈴・身代わり人形・線香・油・数珠も見つかる</dd>
     </dl>
     <div class="note">地下1階は練習の階です。化け物は、あなたがよく隠れる場所を覚えます。</div>
@@ -1389,7 +1390,8 @@ function drawHUD(t){
   // 投げている石
   // 目的
   let obj=tut&&tut.step<TUT.length-1?'練習中　触れられても助かる':!guide()?(P.tal>=TAL?'階段へ':`封印　${P.tal} / ${TAL}`):P.tal>=TAL?'目的　階段へ（封印が解けた）':`目的　封印の御札を剥がす　${P.tal} / ${TAL}`;
-  if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=TAL?'目的　階段へ（封印が解けた）':'目的　封印の御札を剥がす'):(P.tal>=TAL?'階段へ':''); // 数は御札のマークの右に出す
+  if(!tut)obj=''; // 練習が終わったら目的は出さない（封印の数は左上のマークの右）
+  else if(TOUCH&&!(tut&&tut.step<TUT.length-1))obj=guide()?(P.tal>=TAL?'目的　階段へ（封印が解けた）':'目的　封印の御札を剥がす'):(P.tal>=TAL?'階段へ':''); // 数は御札のマークの右に出す
   if(isPT()){
     const ml=explored?VW-14-W*MS*mapSc()-14:VW-150;ctx.textAlign='left';ctx.font=`${fz(14)}px ${F}`;ctx.fillStyle='rgba(245,225,175,.92)';
     ctx.shadowColor='#000';ctx.shadowBlur=6;const oy=(P.doll||monKnown||bell||incenseT>0||oilT>0)?170:144;wrapText(obj,ml-28).slice(0,3).forEach((l,i)=>ctx.fillText(l,28,oy+i*20));ctx.shadowBlur=0;
@@ -1475,7 +1477,7 @@ function drawHUD(t){
   ctx.font=`${fz(12)}px ${F}`;const ctrlW=guide()?28+Math.max(...ctrl.map(l=>ctx.measureText(l).width)):0,ctrlTop=guide()?VH-30-(ctrl.length-1)*17-12:VH;
   ctx.font=`${fz(14)}px "Yu Mincho","Hiragino Mincho ProN",serif`;ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('封印',28,34);
   for(let i=0;i<TAL;i++){ctx.fillStyle=i<P.tal?'rgba(233,223,196,.95)':'rgba(255,255,255,.12)';ctx.fillRect(84+i*16,26,9,16);}
-  if(TOUCH){ctx.fillStyle='rgba(233,223,196,.9)';ctx.fillText(`${P.tal}/${TAL}`,84+TAL*16+8,34);} // 御札の数はマークの右
+  {ctx.fillStyle='rgba(233,223,196,.9)';ctx.fillText(`${P.tal}/${TAL}`,84+TAL*16+8,34);} // 御札の数はマークの右
   ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('赤い糸',28,60);
   for(let i=0;i<ITO_MAX;i++){ctx.fillStyle=i<P.ito?'rgba(220,40,45,.95)':'rgba(255,255,255,.1)';ctx.fillRect(84+i*16,53,10,14);}
   ctx.fillStyle='rgba(207,198,176,.75)';ctx.fillText('灯を絞る',28,86+(TOUCH?26:0));
