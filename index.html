@@ -20,6 +20,8 @@ body.touch #ov .box{margin:auto}
 body.touch .story p{font-size:16px}
 .story p{opacity:0;animation:fadeIn 1.2s forwards;font-size:17px;line-height:1.9;margin:10px 0;color:#e8dcc0}
 .story .go{opacity:0;animation:fadeIn 1s forwards}
+.box .go.start{font-size:26px;letter-spacing:.25em;margin:26px 0 10px;padding:6px 0}
+body.touch .box .go.start{font-size:28px}
 .clue{color:#e9b468;letter-spacing:.2em;font-size:14px;margin-top:14px}
 .tag{color:#a8957a;font-size:15px;letter-spacing:.15em;margin-top:6px}
 @keyframes fadeIn{to{opacity:1}}
@@ -764,7 +766,7 @@ function showOverlay(kind){
   </div>`;
   if(kind==='title'){
     b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり</div><div class="tag">妹は、この屋敷の底にいる。</div>
-    ${getRun()?`<div class="go">― 続きから ―</div><div class="small">地下${mem.depth}階の途中から</div><button id="fresh" class="back" style="margin-top:6px">この階を最初から</button>`:'<div class="go">― 始める ―</div>'}
+    ${getRun()?`<div class="go start">― 続きから ―</div><div class="small">地下${mem.depth}階の途中から</div><button id="fresh" class="back" style="margin-top:6px">この階を最初から</button>`:'<div class="go start">― 始める ―</div>'}
     <div class="small">ヘッドホン推奨。<br>最深：地下${mem.best}階　／　これまでの夜：${mem.nights}</div>
     <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
     document.getElementById('opt').onclick=()=>showOverlay('options');
