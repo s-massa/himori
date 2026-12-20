@@ -363,7 +363,9 @@ function buildWorld(seed){
 }
 
 // ================= 記憶（夜をまたいで残る＝隠れ方の癖） =================
-const MEMKEY='himori_mem_v2';
+// 体験版（demo.html）は make_demo.py がこの1行を true にして作る。保存も本編とは別にする
+const DEMO=false;
+const MEMKEY=DEMO?'himori_demo_mem_v2':'himori_mem_v2';
 const freshMem=()=>({habits:{open:0,wall:0,corner:0,corridor:0,dead:0},nights:0,depth:1,best:1,corpse:false,tutDone:false});
 let mem=freshMem();
 try{const s=JSON.parse(localStorage.getItem(MEMKEY));if(s&&s.habits)mem=Object.assign(freshMem(),s);}catch(e){}
@@ -618,7 +620,7 @@ function newNight(seed){
 }
 
 // ===== 途中から続ける：遊んでいる途中の状態を保存する（一時停止・アプリを閉じた時・5秒ごと）=====
-const RUNKEY='himori_run_v1';let autosaveT=0;
+const RUNKEY=DEMO?'himori_demo_run_v1':'himori_run_v1';let autosaveT=0;
 function saveRun(){
   if(!P||tut||!(state==='play'||state==='pause'))return; // 練習中は保存しない
   try{let ex='';for(let i=0;i<explored.length;i++)ex+=explored[i]?'1':'0';
@@ -754,11 +756,12 @@ document.getElementById('ov').addEventListener('click',e=>{
   if(e.target.closest('button,input,.volrow'))return; // ボタン（中のマークも含む）や音量の所を押しても始まらない
   if(ovKind==='options'||ovKind==='howto'||ovKind==='trial')return; // 設定の画面では、ボタン以外を押しても始まらない
   AU.init();
-  if((state==='title'||state==='win')&&locked(mem.depth)){showOverlay('trial');return;} // 製品版にした時だけ効く
+  if(state==='title'&&locked(mem.depth)){showOverlay('trial');return;} // 体験版：6階から先は遊べない
   if(state==='title'&&!mem.introSeen&&ovKind!=='intro'){showOverlay('intro');return;} // いちばん最初だけ、物語を見せる
   if(ovKind==='intro'){if(performance.now()<introReady)return;mem.introSeen=true;saveMem();showOverlay('enter');return;}
   if(ovKind==='enter'){if(performance.now()<introReady)return;newNight();state='play';hideOverlay();P.lightR=0;igniteT=IGNITE;AU.ignite();return;} // 門をくぐると、真っ暗な中で灯がともる // 最初の物語は、最後の「屋敷へ入る」が出るまで飛ばせない（一度きりなので）
   if(state==='win'&&ovKind==='win'&&winInfo&&winInfo.trail){showOverlay('trail');return;} // 5階ごとに、妹の足取りの場面を挟む
+  if(state==='win'&&locked(mem.depth)){showOverlay('trial');return;} // 体験版：5階の物語を見せてから「続きは後日」
   if(state==='title'&&getRun()){resumeRun();}
   else if(state==='title'||state==='dead'||state==='win'){newNight();}
   state='play';hideOverlay();
@@ -792,8 +795,8 @@ const WHISPER=['下から、妹の声がした気がする。','妹は、もっ�
 let TAL=3;
 function monCount(d){return d<4?1:d<8?2:Math.min(8,3+Math.floor((d-8)/6));} // 化け物：1〜3階1体、4〜7階2体、8階3体、そこから6階ごとに1体（最大8体）
 function talCount(d){return d<8?3:Math.min(8,4+Math.floor((d-8)/6));}
-// 無料で遊べるのは5階まで（今は本人だけなので全部開けている。売る時に FREE_ALL を false にする）
-const FREE_UPTO=5;let FREE_ALL=true;
+// 体験版で遊べるのは5階まで（本編は全部遊べる）
+const FREE_UPTO=5;let FREE_ALL=!DEMO;
 function locked(d){return !FREE_ALL&&!mem.paid&&d>FREE_UPTO;}
 function habitLines(){
   const arr=TYPES.map(k=>({k,v:mem.habits[k]})).filter(x=>x.v>=1).sort((a,b)=>b.v-a.v).slice(0,3);
@@ -836,9 +839,9 @@ function showOverlay(kind){
     <div class="note">地下1階は練習の階です。化け物は、あなたがよく隠れる場所を覚えます。</div>
   </div>`;
   if(kind==='title'){
-    b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり</div><div class="tag">妹は、この屋敷の底にいる。</div>
+    b.innerHTML=`<div class="center"><h1 style="letter-spacing:.4em;margin-right:-.4em">灯守</h1><div class="sub">ひもり${DEMO?'　体験版':''}</div><div class="tag">妹は、この屋敷の底にいる。</div>
     ${getRun()?`<div class="go start">― 続きから ―</div><div class="small">地下${mem.depth}階の途中から</div><button id="fresh" class="back" style="margin-top:6px">この階を最初から</button>`:'<div class="go start">― 始める ―</div>'}
-    <div class="small">最深：地下${mem.best}階<br>これまでの夜：${mem.nights}</div>
+    <div class="small">最深：地下${DEMO?Math.min(mem.best,FREE_UPTO):mem.best}階<br>これまでの夜：${mem.nights}</div>
     <button id="opt" class="big">設定</button></div>`; // タイトルは中央ぞろえ
     document.getElementById('opt').onclick=()=>showOverlay('options');
     const fr=document.getElementById('fresh');if(fr)fr.onclick=()=>{AU.init();clearRun();newNight();state='play';hideOverlay();};
@@ -872,10 +875,13 @@ function showOverlay(kind){
     
     <div class="go">― ${TOUCH?'画面を押して':'クリックで'}もう一度 ―</div></div>`;
   }else if(kind==='trial'){
-    b.innerHTML=`<div class="center"><h1 style="font-size:36px">無料はここまで</h1>
-    <div class="sub">地下${FREE_UPTO}階を抜けた</div>
-    <div>この先（地下${FREE_UPTO+1}階から）は製品版で遊べます。</div>
-    <button id="totitle" class="big" style="margin-top:18px">タイトルに戻る</button></div>`;
+    b.innerHTML=`<div class="center story"><h1 style="font-size:28px;white-space:nowrap;letter-spacing:.15em">体験版はここまで</h1>
+    <div class="sub">地下${FREE_UPTO}階まで</div>
+    <p>この先、地下${FREE_UPTO+1}階からの続きは、<br>後日公開します。</p>
+    <p style="animation-delay:1.2s">妹は、まだ下にいる。</p>
+    <button id="again" class="big" style="margin-top:18px">地下1階からもう一度</button>
+    <button id="totitle" class="back" style="margin-top:8px">タイトルに戻る</button></div>`;
+    document.getElementById('again').onclick=()=>{AU.init();mem.depth=1;saveMem();newNight();state='play';hideOverlay();};
     document.getElementById('totitle').onclick=()=>{state='title';showOverlay('title');};
   }else if(kind==='intro'){
     introReady=performance.now()+(STORY_INTRO.length*1.2+1.4)*1000;
@@ -898,7 +904,7 @@ function showOverlay(kind){
   }else if(kind==='trail'){ // 階を抜けたあとの、妹の足取りの場面
     const tr=(winInfo&&winInfo.trail)||[];
     b.innerHTML=`<div class="center story">${trailArt(mem.depth-1)}<div class="clue">妹の足取り</div>${tr.map((l,i)=>`<p style="animation-delay:${.4+i*1.3}s">${l}</p>`).join('')}
-    <div class="go" style="animation-delay:${.4+tr.length*1.3}s">― 地下${mem.depth}階へ降りる ―</div></div>`;
+    <div class="go" style="animation-delay:${.4+tr.length*1.3}s">― ${locked(mem.depth)?'先へ':`地下${mem.depth}階へ降りる`} ―</div></div>`;
   }
   // タイトルだけ、後ろに屋敷の絵を薄く敷く
   {const o=document.getElementById('ov');if(kind==='title'){o.style.backgroundImage=`linear-gradient(rgba(0,0,0,.1),rgba(0,0,0,.45) 55%,rgba(0,0,0,.2)),url(${ART.title})`;const tall=innerHeight>innerWidth*1.1;o.style.backgroundRepeat='no-repeat';o.style.backgroundColor='#000';o.style.backgroundSize=tall?'100% 100%, auto 58%':'100% 100%, cover';o.style.backgroundPosition=tall?'0 0, 50% 100%':'0 0, 50% 62%';}else o.style.backgroundImage='';}
@@ -1220,7 +1226,7 @@ function winNight(){
   if(winInfo.ending)mem.rescued=true; // 妹を助けた
   mem.nights++;mem.depth=depth+1;mem.best=Math.max(mem.best,mem.depth);saveMem();clearRun();AU.bell();
   document.exitPointerLock&&document.exitPointerLock();
-  setTimeout(()=>showOverlay(locked(mem.depth)?'trial':'win'),600);
+  setTimeout(()=>showOverlay('win'),600);
 }
 
 // ================= 描画 =================
@@ -1647,7 +1653,8 @@ function loop(now){
 newNight(12345);state='title';showOverlay('title');
 // 物語の場面だけを見る（アドレスの最後に ?trail=5 ／10／15／20／25、結末は ?trail=30）
 {const q=new URLSearchParams(location.search).get('trail');const d=+q;
- if(TRAIL[d]){winInfo={trail:TRAIL[d]};mem.depth=mem.depth||1;const md=mem.depth;mem.depth=d+1;showOverlay('trail');mem.depth=md;}
+ if(DEMO&&d>FREE_UPTO){}
+ else if(TRAIL[d]){winInfo={trail:TRAIL[d]};mem.depth=mem.depth||1;const md=mem.depth;mem.depth=d+1;showOverlay('trail');mem.depth=md;}
  else if(d===30){const t=depth;depth=30;winInfo={ending:true};const md=mem.depth;mem.depth=31;showOverlay('win');mem.depth=md;depth=t;}} // 起動時は保存を消さない（タイトルの背景用に屋敷を作るだけ）
 requestAnimationFrame(loop);
 // 確認用
